@@ -7,7 +7,7 @@
 @php
     $tombol = 'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-navy-900 hover:shadow-xs disabled:pointer-events-none disabled:opacity-40 aria-expanded:bg-white aria-expanded:text-primary-700 aria-expanded:shadow-xs aria-pressed:bg-white aria-pressed:text-primary-700 aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-primary-200 dark:text-slate-300 dark:hover:bg-navy-700 dark:hover:text-white dark:aria-expanded:bg-navy-700 dark:aria-expanded:text-primary-300 dark:aria-pressed:bg-navy-700 dark:aria-pressed:text-primary-300 dark:aria-pressed:ring-primary-500/40';
     $pilihan = 'h-8 leading-[1.875rem] rounded-md border-slate-200 bg-white py-0 pr-8 pl-2 text-sm text-slate-600 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300';
-    $angka = 'h-8 w-16 rounded-md border-slate-200 bg-white px-2 py-0 text-sm text-slate-700 tabular-nums dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200';
+    $angka = 'h-8 w-14 rounded-md border-slate-200 bg-white px-2 py-0 text-sm text-slate-700 tabular-nums dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200';
     $pemisah = 'mx-0.5 h-5 w-px bg-slate-200 dark:bg-navy-700';
     $panel = 'absolute top-full left-0 z-30 mt-1 min-w-48 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg dark:border-navy-700 dark:bg-navy-900';
     $butir = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm whitespace-nowrap text-slate-700 hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40 dark:text-slate-200 dark:hover:bg-navy-800';
@@ -50,7 +50,7 @@
             <option value="3">Subjudul</option>
         </select>
         <select class="{{ $pilihan }}" aria-label="Ukuran huruf" x-bind:value="st.ukuran" x-on:change="pilihUkuran($event.target.value)">
-            <option value="">Ukuran naskah</option>
+            <option value="">Ukuran</option>
             @foreach ([7, 8, 9, 10, 11, 14, 16] as $ukuran)
                 <option value="{{ $ukuran }}pt">{{ $ukuran }}</option>
             @endforeach
@@ -94,11 +94,12 @@
             </div>
         </div>
         <button type="button" class="{{ $tombol }}" x-on:mousedown.prevent x-on:click="jalankan('setHorizontalRule')" title="Garis mendatar" aria-label="Garis mendatar"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+        <button type="button" class="{{ $tombol }}" x-on:mousedown.prevent x-on:click="jalankan('halamanBaru')" title="Halaman baru (Ctrl+Enter)" aria-label="Halaman baru"><i class="bi bi-file-earmark-break" aria-hidden="true"></i></button>
     </div>
 
     {{-- Alat tabel hanya tampil saat kursor di dalam tabel. --}}
     <div x-show="st.tabel" x-cloak role="toolbar" aria-label="Alat tabel" class="flex flex-wrap items-center justify-center gap-0.5 border-t border-slate-200 px-2 py-1 dark:border-navy-700">
-        @foreach (['sisipkan' => ['Sisipkan', $sisipkan], 'hapus' => ['Hapus', $hapus], 'memilih' => ['Pilih', $memilih]] as $kunci => [$nama, $isi])
+        @foreach (['sisipkan' => ['Sisip', $sisipkan], 'hapus' => ['Hapus', $hapus], 'memilih' => ['Pilih', $memilih]] as $kunci => [$nama, $isi])
             <div class="relative" x-on:click.outside="menu === '{{ $kunci }}' && (menu = null)">
                 <button type="button" class="{{ $tombol }}" x-on:mousedown.prevent x-on:click="bukaMenu('{{ $kunci }}')" x-bind:aria-expanded="(menu === '{{ $kunci }}').toString()">{{ $nama }}<i class="bi bi-chevron-down text-xs" aria-hidden="true"></i></button>
                 <div x-show="menu === '{{ $kunci }}'" x-cloak class="{{ $panel }}" x-on:mousedown.prevent>
@@ -124,7 +125,7 @@
         </div>
         <span class="{{ $pemisah }}" aria-hidden="true"></span>
         @foreach (['lebarKolom' => ['Lebar', 'lebar', 'Lebar kolom dalam cm'], 'tinggiBaris' => ['Tinggi', 'tinggi', 'Tinggi baris dalam cm; 0 = mengikuti isi']] as $perintah => [$nama, $kunci, $judulIsian])
-            <label class="inline-flex items-center gap-1.5 px-1 text-sm text-slate-600 dark:text-slate-300" title="{{ $judulIsian }}">{{ $nama }}
+            <label class="inline-flex items-center gap-1 px-0.5 text-sm text-slate-600 dark:text-slate-300" title="{{ $judulIsian }}">{{ $nama }}
                 <input type="number" min="0" max="33" step="0.1" class="{{ $angka }}" x-bind:value="st.tabel?.{{ $kunci }}" x-on:change="ukuranTabel('{{ $perintah }}', $el)" x-on:keydown.enter.prevent="$el.blur()">
             </label>
         @endforeach
@@ -136,7 +137,6 @@
                 @endforeach
             </div>
         </div>
-        <span class="{{ $pemisah }}" aria-hidden="true"></span>
         @foreach ($tegak as [$nilai, $ikon, $nama])
             <button type="button" class="{{ $tombol }}" x-on:mousedown.prevent x-on:click="tabel('tegak', '{{ $nilai }}')" x-bind:aria-pressed="(st.tabel?.tegak === '{{ $nilai }}').toString()" title="{{ $nama }}" aria-label="{{ $nama }}"><i class="bi bi-{{ $ikon }}" aria-hidden="true"></i></button>
         @endforeach
@@ -174,7 +174,6 @@
                 </div>
             </div>
         </div>
-        <span class="{{ $pemisah }}" aria-hidden="true"></span>
         <div class="relative" x-on:click.outside="menu === 'lain' && (menu = null)">
             <button type="button" class="{{ $tombol }}" x-on:mousedown.prevent x-on:click="bukaMenu('lain')" x-bind:aria-expanded="(menu === 'lain').toString()">Tabel<i class="bi bi-chevron-down text-xs" aria-hidden="true"></i></button>
             <div x-show="menu === 'lain'" x-cloak class="{{ $panel }} right-0 left-auto" x-on:mousedown.prevent>
@@ -238,6 +237,6 @@
     </div>
 
     <p class="mx-auto mt-3 max-w-3xl text-center text-sm text-slate-500 dark:text-slate-400">
-        Salin dari Word atau Excel lalu tempel (Ctrl+V), atau ambil langsung dari filenya. Di tabel: seret garis untuk mengatur lebar dan tinggi, klik tepi atas atau kiri untuk memilih kolom atau baris, klik kanan untuk menu lainnya. Garis abu-abu di kertas memperkirakan batas halaman.
+        Lembar bebas: tulis sendiri judul lampiran, isi, dan tanda tangannya. Salin dari Word atau Excel lalu tempel (Ctrl+V), atau ambil langsung dari filenya. Ctrl+Enter untuk halaman baru. Di tabel: seret garis untuk mengatur lebar dan tinggi, klik tepi atas atau kiri untuk memilih kolom atau baris, klik kanan untuk menu lainnya. Garis abu-abu di kertas memperkirakan batas halaman.
     </p>
 </div>

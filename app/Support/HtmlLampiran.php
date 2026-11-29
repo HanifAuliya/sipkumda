@@ -14,6 +14,9 @@ use DOMNode;
  */
 class HtmlLampiran
 {
+    /** Kelas pergantian halaman di tampilan dan cetakan; tersimpan sebagai <hr style="page-break-before:always">. */
+    public const HALAMAN_BARU = 'halaman-baru';
+
     /** Tag yang dipertahankan; tag lain dibuka (isinya tetap) kecuali yang ada di BUANG. */
     private const TAG = [
         'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup', 'span',
@@ -31,6 +34,7 @@ class HtmlLampiran
 
     /** Properti gaya yang boleh, dengan pola nilainya. */
     private const GAYA = [
+        'page-break-before' => '/^always$/',
         'text-align' => '/^(left|right|center|justify)$/',
         'vertical-align' => '/^(top|middle|bottom)$/',
         'font-weight' => '/^(bold|normal|[1-9]00)$/',
@@ -73,11 +77,15 @@ class HtmlLampiran
 
         self::bersihkanAnak($akar);
 
-        // Editor menyisakan paragraf kosong di bawah tabel supaya kursor bisa keluar; tidak ikut disimpan.
+        // Editor menyisakan paragraf kosong di bawah tabel supaya kursor bisa keluar; tidak ikut disimpan, begitu juga
+        // pergantian halaman di ujung, yang hanya menghasilkan halaman kosong.
         // Diperiksa per elemen, bukan dengan regex: pada lampiran panjang regex-nya gagal dan isinya hilang.
         while (($akhir = $akar->lastChild) && preg_replace('/[\s\x{00A0}]+/u', '', $akhir->textContent) === ''
-            && ($akhir->nodeType === XML_TEXT_NODE || $akhir->nodeName === 'p')) {
+            && ($akhir->nodeType === XML_TEXT_NODE || $akhir->nodeName === 'p' || self::pergantian($akhir))) {
             $akar->removeChild($akhir);
+        }
+        while (($awal = $akar->firstChild) && self::pergantian($awal)) {
+            $akar->removeChild($awal);
         }
 
         $hasil = '';
@@ -87,6 +95,11 @@ class HtmlLampiran
         $hasil = trim($hasil);
 
         return self::kosong($hasil) ? null : $hasil;
+    }
+
+    private static function pergantian(?DOMNode $node): bool
+    {
+        return $node instanceof DOMElement && $node->tagName === 'hr' && str_contains($node->getAttribute('style'), 'page-break-before');
     }
 
     /** Tidak ada teks maupun tabel. */
@@ -295,6 +308,18 @@ class HtmlLampiran
             self::kepalaTabel($tabel);
             self::tinggiBaris($tabel);
         }
+        foreach (iterator_to_array($akar->getElementsByTagName('hr')) as $hr) {
+            if (! self::pergantian($hr)) {
+                continue;
+            }
+            // Di dalam tabel atau daftar halaman tidak bisa diputus.
+            if ($hr->parentNode === $akar) {
+                $ganti = $dom->createElement('div');
+                $ganti->setAttribute('class', self::HALAMAN_BARU);
+                $akar->insertBefore($ganti, $hr);
+            }
+            $hr->parentNode->removeChild($hr);
+        }
         foreach (iterator_to_array($akar->getElementsByTagName('p')) as $p) {
             if (! $p->hasChildNodes()) {
                 $p->appendChild($dom->createTextNode("\u{00A0}"));
@@ -466,110 +491,6 @@ class HtmlLampiran
         return $garis;
     }
 
-    /**
-     * Membuang kepala lampiran ("LAMPIRAN I, PERATURAN BUPATI ..., TENTANG ...") dan tanda tangan Bupati dari isi yang
-     * dibaca dari file, karena keduanya dibuat otomatis. $tentang: judul naskah, batas akhir kepalanya.
-     */
-    public static function tanpaKepalaTtd(?string $html, string $tentang): string
-    {
-        if (blank($html)) {
-            return '';
-        }
-
-        $dom = self::dom($html);
-        $akar = $dom->getElementById('akar');
-        $padat = fn (string $t) => preg_replace('/[^A-Z0-9]+/', '', mb_strtoupper($t));
-        $blok = array_values(array_filter(iterator_to_array($akar->childNodes), fn ($n) => $n instanceof DOMElement));
-        $isi = array_map(fn (DOMElement $el) => $padat($el->textContent), $blok);
-
-        $buang = self::akhirKepala($blok, $isi, $padat($tentang));
-        while ($buang < count($blok) - 1 && $isi[$buang] === '' && $blok[$buang]->tagName === 'p') {
-            $buang++;
-        }
-        for ($i = 0; $i < $buang; $i++) {
-            $akar->removeChild($blok[$i]);
-        }
-        for ($i = self::awalTtd($isi, $buang); $i < count($blok); $i++) {
-            $akar->removeChild($blok[$i]);
-        }
-
-        $hasil = '';
-        foreach ($akar->childNodes as $anak) {
-            $hasil .= $dom->saveHTML($anak);
-        }
-
-        return $hasil;
-    }
-
-    /** Banyaknya blok di awal yang merupakan kepala lampiran; 0 bila tidak ada. */
-    private static function akhirKepala(array $blok, array $isi, string $tentang): int
-    {
-        $awal = 0;
-        while (($isi[$awal] ?? null) === '') {
-            $awal++;
-        }
-        if (! str_starts_with($isi[$awal] ?? '', 'LAMPIRAN') || mb_strlen($isi[$awal]) > 900) {
-            return 0;
-        }
-
-        $gabung = '';
-        $m = [];
-        for ($i = $awal; $i < min(count($isi), $awal + 14); $i++) {
-            $gabung .= $isi[$i];
-            if (preg_match('/(?:BUPATI|NOMOR|TANGGAL).*?TENTANG(.*)$/', $gabung, $m)) {
-                break;
-            }
-        }
-        if (! isset($m[1])) {
-            // Hanya tulisan "LAMPIRAN" atau "LAMPIRAN II" tanpa keterangan peraturannya.
-            return preg_match('/^LAMPIRAN([IVXLC]+|\d+)?$/', $isi[$awal]) ? $awal + 1 : 0;
-        }
-
-        // Judul naskah bisa terpecah beberapa baris; diikuti selama masih awalan dari judulnya.
-        $sisa = $m[1];
-        $cocok = $i + 1;
-        for ($j = $i; $j < count($isi); $j++) {
-            $sisa .= $j > $i ? $isi[$j] : '';
-            if ($sisa === $tentang) {
-                return $j + 1;
-            }
-            if (! str_starts_with($tentang, $sisa)) {
-                break;
-            }
-        }
-
-        // Judulnya berbeda dari judul naskah: baris kepala dikenali dari letaknya di sisi kanan kertas.
-        $jorok = fn (DOMElement $el, string $sifat) => preg_match("/{$sifat}:\s*(-?[\d.]+)pt/", $el->getAttribute('style'), $k) ? (float) $k[1] : 0.0;
-        while (isset($blok[$cocok]) && $isi[$cocok] !== '' && $jorok($blok[$cocok], 'margin-left') + $jorok($blok[$cocok], 'text-indent') >= 120) {
-            $cocok++;
-        }
-
-        return $cocok;
-    }
-
-    /** Letak blok pertama tanda tangan di akhir; sama dengan banyaknya blok bila tidak ada. */
-    private static function awalTtd(array $isi, int $mulai): int
-    {
-        $n = count($isi);
-        $akhir = $n;
-        while ($akhir > $mulai && $isi[$akhir - 1] === '') {
-            $akhir--;
-        }
-
-        for ($i = max($mulai, $akhir - 14); $i < $n; $i++) {
-            if (! preg_match('/^(PJ|PLT|PLH|PENJABAT|PELAKSANATUGAS|PELAKSANAHARIAN)?BUPATIHULUSUNGAITENGAH/', $isi[$i]) || mb_strlen(implode('', array_slice($isi, $i))) > 160) {
-                continue;
-            }
-            while ($i > $mulai && preg_match('/^(DITETAPKANDI|PADATANGGAL|$)/', $isi[$i - 1])) {
-                $i--;
-            }
-
-            return $i;
-        }
-
-        return $n;
-    }
-
     public static function dom(string $html): DOMDocument
     {
         $dom = new DOMDocument();
@@ -625,6 +546,8 @@ class HtmlLampiran
                     $anak->removeAttribute($atribut->name);
                 } elseif ($nama === 'style') {
                     $gaya = self::gaya($atribut->value);
+                    // Pergantian halaman hanya berupa garis sendiri (hr); pada elemen lain dilepas.
+                    $gaya = $tag === 'hr' ? $gaya : trim(preg_replace('/(^|;)page-break-before:always/', '', $gaya), ';');
                     $gaya === '' ? $anak->removeAttribute('style') : $anak->setAttribute('style', $gaya);
                 } elseif ($nama === 'colwidth') {
                     if (! preg_match('/^\d{1,4}(,\d{1,4}){0,49}$/', $atribut->value)) {
@@ -654,6 +577,11 @@ class HtmlLampiran
             $properti = strtolower(trim($properti));
             $nilai = strtolower(trim(preg_replace('/\s+/', ' ', $nilai)));
             $nilai = preg_replace('/\s*!important$/', '', $nilai);
+
+            // Browser menulis pergantian halaman dengan nama barunya.
+            if ($properti === 'break-before' && $nilai === 'page') {
+                [$properti, $nilai] = ['page-break-before', 'always'];
+            }
 
             if (isset(self::GAYA[$properti]) && $nilai !== '' && ! preg_match('/url|expression|\\\\|javascript|@/', $nilai) && preg_match(self::GAYA[$properti], $nilai)) {
                 $hasil[] = "{$properti}:{$nilai}";

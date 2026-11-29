@@ -9,6 +9,7 @@ import editorLampiran from './alpine/editor-lampiran';
 import halamanNaskah from './alpine/halaman-naskah';
 import gabungPdf from './gabung-pdf';
 import { bacaPdfLampiran } from './lampiran-dari-file';
+import ruangHalaman from './ruang-halaman';
 import turPengenalan from './alpine/tur';
 import pilihan from './alpine/pilihan';
 import padTtd from './alpine/pad-ttd';
@@ -139,6 +140,7 @@ window.confirmAction = ({
     }).then((result) => result.isConfirmed);
 
 Alpine.magic('confirm', () => window.confirmAction);
+Alpine.magic('ruangHalaman', () => ruangHalaman);
 
 /** Isi lampiran PDF yang sudah diunggah sebagai HTML editor: $bacaPdf(url, $wire) -> { html, catatan } atau { galat }. */
 Alpine.magic('bacaPdf', () => async (url, wire) => {

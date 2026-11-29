@@ -7,7 +7,7 @@
  * Ukuran dalam px CSS. paraf: ruang kotak paraf di bawah halaman pertama, dipakai bila naskahnya lebih dari satu halaman.
  */
 const JEDA = 28;
-const UTUH = '.akhir, .tengah, .kepala-lampiran, .kop, .lampiran-berkas, .ditetapkan, .paraf, img, iframe, hr';
+const UTUH = '.akhir, .tengah, .kop, .lampiran-berkas, .ditetapkan, .paraf, img, iframe, hr';
 
 export default ({ lebar, tinggi, atas, bawah, kiri, paraf }) => ({
     siap: false,
@@ -119,7 +119,9 @@ function pecah(kertas, { tinggi, atas, bawah, kiri, paraf }) {
     const bawahDari = (el) => el.getBoundingClientRect().bottom - asal();
 
     const kotakParaf = kertas.querySelector('table.paraf');
-    const banyak = !!kertas.querySelector('.halaman-baru') || kertas.offsetHeight > tinggi + 1;
+    // Lampiran tidak dihitung: ia lembar tersendiri di belakang naskah.
+    const lampiran = kertas.querySelector(':scope > .halaman-baru');
+    const banyak = (lampiran ? atasDari(lampiran) : kertas.offsetHeight) > tinggi + 1;
     const sisih = kotakParaf && banyak ? paraf : 0;
 
     const lembar = [];
@@ -211,7 +213,7 @@ function pecah(kertas, { tinggi, atas, bawah, kiri, paraf }) {
             if (el.classList.contains('halaman-baru')) {
                 el.className = 'jeda-halaman';
                 putus(el);
-            } else if (!muat(el)) {
+            } else if (!muat(el) || el.querySelector('.halaman-baru')) {
                 tangani(el);
             }
         }
@@ -224,7 +226,7 @@ function pecah(kertas, { tinggi, atas, bawah, kiri, paraf }) {
             tabel(el);
         } else {
             if (el.tagName === 'LI') pindahBilaBarisPertama(el);
-            if (!muat(el)) punyaBlok(el) ? proses(el) : teks(el);
+            if (!muat(el) || el.querySelector('.halaman-baru')) punyaBlok(el) ? proses(el) : teks(el);
         }
     };
 

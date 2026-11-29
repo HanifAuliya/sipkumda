@@ -2,6 +2,7 @@
  * Merapikan HTML yang ditempel dari Word atau Excel sebelum masuk editor lampiran:
  * - daftar bernomor Word (paragraf ber-mso-list) menjadi daftar sungguhan; nomor berbentuk lain, misalnya "(1)"
  *   atau "a)", dibiarkan sebagai teks supaya bentuknya tidak berubah;
+ * - pergantian halaman menjadi pergantian halaman editor;
  * - lebar kolom, tinggi baris, rata, garis, arsiran, dan baris judul tabel dipertahankan;
  * - ukuran 12pt dilepas, karena itu ukuran bawaan naskah.
  */
@@ -128,6 +129,19 @@ export function bersihkanTempelan(html) {
     dok.querySelectorAll('[align]').forEach((el) => {
         if (!el.style.textAlign && /^(left|right|center|justify)$/i.test(el.getAttribute('align')) && el.tagName !== 'TABLE') {
             el.style.textAlign = el.getAttribute('align').toLowerCase();
+        }
+    });
+
+    dok.querySelectorAll('br').forEach((br) => {
+        if (!/page-break-before\s*:\s*always/i.test(gaya(br))) return;
+        const blok = br.closest('p, h1, h2, h3, h4, h5, h6, li, td, th');
+        const putus = dok.createElement('hr');
+        putus.style.pageBreakBefore = 'always';
+        if (!blok) br.replaceWith(putus);
+        else if (blok.matches('td, th, li')) br.remove();
+        else {
+            br.remove();
+            blok.textContent.trim() ? blok.before(putus) : blok.replaceWith(putus);
         }
     });
 

@@ -266,7 +266,6 @@
 .kertas-naskah .paraf td.jabatan-paraf { width: 6.2cm; }
 .kertas-naskah .paraf td.kosong { width: 1.8cm; }
 .kertas-naskah .paraf .judul-paraf { text-align: center; }
-.kertas-naskah .kepala-lampiran { margin-left: var(--k-kiri-ttd); margin-bottom: 18pt; }
 
 /*
  * Lampiran dari editor seperti Word (HtmlLampiran): di kartu baris, di kertas pratinjau, dan di editornya.
@@ -288,18 +287,17 @@
 
 /*
  * Halaman lampiran: selembar kertas setinggi F4 yang memanjang mengikuti isinya. Garis tipis memperkirakan batas halaman;
- * pemenggalan pastinya baru ada di PDF. Kepala dan tanda tangan dipudarkan karena dibuat otomatis.
+ * pemenggalan pastinya baru ada di PDF. Pergantian halaman yang disisipkan dipanjangkan sampai garis itu.
  */
 .kertas-lampiran { --k-halaman: calc(var(--k-tinggi) - var(--k-atas) - var(--k-bawah)); }
 .kertas-lampiran .isi-kertas {
     min-height: calc(var(--k-halaman) - 2px);
     background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--k-halaman) - 1px), #cbd5e1 calc(var(--k-halaman) - 1px) var(--k-halaman));
 }
-.kertas-lampiran .otomatis { opacity: .5; cursor: default; }
+.kertas-lampiran .isi-kertas { display: flow-root; }
 
 /* Editor lampiran (Tiptap): huruf naskah; warna tetap terang di mode gelap, seperti kertas. */
-.editor-lampiran .tiptap { min-height: 10cm; outline: 1px dashed #e2e8f0; outline-offset: 6px; }
-.editor-lampiran .tiptap:focus { outline-color: #a5b4fc; }
+.editor-lampiran .tiptap { min-height: calc(var(--k-halaman) - 2px); outline: none; }
 .editor-lampiran .tableWrapper { position: relative; }
 .editor-lampiran .tiptap table { table-layout: fixed; }
 .editor-lampiran .tiptap td, .editor-lampiran .tiptap th { position: relative; }
@@ -346,6 +344,9 @@
     margin: var(--k-bawah) calc(-1 * var(--k-kanan)) var(--k-atas) calc(-1 * var(--k-kiri));
     border-top: 2px dashed #cbd5e1;
 }
+.kertas-lampiran .halaman-baru { position: relative; margin: 0; border: 0; }
+.kertas-lampiran .halaman-baru::after { content: 'Halaman baru'; position: absolute; inset: 0 0 auto; border-top: 1px dashed #94a3b8; padding-top: 2px; text-align: center; font: 11px/1.3 var(--font-sans); color: #64748b; }
+.kertas-lampiran .halaman-baru.ProseMirror-selectednode::after { border-color: #5e72e4; color: #5e72e4; }
 
 /* Naskah per lembar seperti di Word (resources/js/alpine/halaman-naskah.js): lembarnya digambar di belakang isi. */
 .kertas-berhalaman { position: relative; isolation: isolate; transform-origin: top left; }

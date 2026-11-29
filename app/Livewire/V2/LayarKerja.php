@@ -57,13 +57,10 @@ class LayarKerja extends Component
     #[Url(as: 'bagian', except: '')]
     public string $blok = '';
 
-    /** Lampiran yang sedang dibuka di tab Naskah; kosong berarti yang pertama. */
-    public ?int $lampiran = null;
-
     /** Baris terakhir yang dituju lewat tombol perubahan sebelumnya/berikutnya. */
     public ?int $perubahan = null;
 
-    /** Isi tab Naskah: bentuk cetak, perbandingan dengan rumusan awal, atau satu lampiran (lampiran tidak ada di Matriks). */
+    /** Isi tab Naskah: bentuk cetak, atau perbandingan dengan rumusan awal. */
     #[Url(as: 'lihat', except: 'cetak')]
     public string $tampilNaskah = 'cetak';
 
@@ -172,10 +169,10 @@ class LayarKerja extends Component
         $this->dispatch('blok-berubah');
     }
 
-    /** Pindah ke baris Matriks yang berubah, sebelum (-1) atau sesudah (1) yang terakhir dituju. */
+    /** Pindah ke baris yang berubah, sebelum (-1) atau sesudah (1) yang terakhir dituju. */
     public function keperubahan(int $arah): void
     {
-        $urut = $this->barisRingkas()->where('bagian', '!=', 'lampiran')->values();
+        $urut = $this->barisRingkas();
         $berubah = $urut->whereIn('status', B::BERUBAH)->pluck('id')->values();
 
         if ($berubah->isEmpty()) {
@@ -215,24 +212,10 @@ class LayarKerja extends Component
             ->first(fn (array $b) => in_array($id, $b['ids'], true));
         abort_if($blok === null, 404);
 
-        if ($blok['bagian'] === 'lampiran') {
-            $this->pilihLampiran($id);
-
-            return;
-        }
-
         $this->tab = 'kerja';
         $this->filter = 'semua';
         $this->blok = $blok['kunci'];
         $this->perubahan = null;
-    }
-
-    /** Membuka satu lampiran di tab Naskah; tanpa id berarti yang terakhir dibuka atau yang pertama. */
-    #[On('lampiran-dipilih')]
-    public function pilihLampiran(?int $id = null): void
-    {
-        $this->lampiran = $id ?? $this->lampiran;
-        $this->bukaNaskah('lampiran');
     }
 
     /** Lampiran baru ditambahkan di urutan terakhir dan langsung dibuka. */
@@ -241,12 +224,12 @@ class LayarKerja extends Component
         $terakhir = $this->naskah->baris()->where('bagian', 'lampiran')->reorder('urutan', 'desc')->firstOrFail();
         $baru = $alur->tambahSetelah($terakhir, auth()->user());
 
-        $this->strukturBerubah();
-        $this->pilihLampiran($baru->id);
+        $this->lompatKe($baru->id);
         $this->dispatch('struktur-berubah');
+        $this->dispatch('fokus-baris', id: $baru->id);
     }
 
-    /** Tombol Edit pada perbandingan: kembali ke matriks (atau ke lampirannya), tepat di baris itu. */
+    /** Tombol Edit pada perbandingan: kembali ke matriks, tepat di baris itu. */
     public function bukaBaris(int $id): void
     {
         $this->lompatKe($id);
@@ -477,21 +460,12 @@ class LayarKerja extends Component
         $mode = $alur->modeBaris($this->naskah, $user);
         $bisaUnduh = Gate::allows('unduh', $this->naskah);
 
-        // Tautan lama ke bagian Lampiran: tempatnya sekarang di tab Naskah.
-        if (str_starts_with($this->blok, 'lampiran')) {
-            $this->blok = '';
-            $this->tab = 'naskah';
-            $this->tampilNaskah = 'lampiran';
-        }
-
         // Tab Berkas hanya berisi unduhan, jadi tidak ada artinya bagi yang tidak boleh mengunduh.
         if ($this->tab === 'berkas' && ! $bisaUnduh) {
             $this->tab = 'kerja';
         }
 
         $semuaBaris = $this->barisRingkas();
-        // Lampiran bukan baris Matriks: dikerjakan di tab Naskah, tetapi tetap dihitung sebagai yang diperiksa.
-        [$ringkasLampiran, $barisMatriks] = $semuaBaris->partition(fn (B $b) => $b->bagian === 'lampiran');
         $bertugas = $mode !== null || ($this->naskah->tahap === TahapNaskah::ValidasiRancangan && $this->naskah->giliranMilik($user));
         $hitung = $semuaBaris->countBy('status');
         $total = $semuaBaris->count();
@@ -504,7 +478,7 @@ class LayarKerja extends Component
             : collect();
         $dipilih = in_array($this->filter, self::FILTER, true);
         $filter = $dipilih ? $this->filter : $this->filterAwal($mode, $hitung);
-        $cocok = fn (string $filter) => $barisMatriks->filter(fn (B $b) => match ($filter) {
+        $cocok = fn (string $filter) => $semuaBaris->filter(fn (B $b) => match ($filter) {
             'belum' => in_array($b->status, $statusBelum, true),
             'perlu' => $b->status === B::PERLU_PD,
             'diubah' => in_array($b->status, B::BERUBAH, true),
@@ -521,7 +495,7 @@ class LayarKerja extends Component
 
         // Filter yang menyisakan sebagian baris juga menyembunyikan bagian yang tidak punya baris cocok.
         $perId = $semuaBaris->keyBy('id');
-        $daftarBlok = collect(BlokNaskah::susun($this->naskah, $barisMatriks->values()))
+        $daftarBlok = collect(BlokNaskah::susun($this->naskah, $semuaBaris))
             ->map(fn (array $b) => [
                 ...$b,
                 'keadaan' => $this->keadaanBlok($b['ids'], $perId, $statusBelum, $berisian),
@@ -542,28 +516,8 @@ class LayarKerja extends Component
             ? ($daftarBlok->filter(fn (array $b) => in_array($b['bagian'], ['judul', 'menimbang', 'mengingat'], true))->last()['kunci'] ?? '')
             : null;
 
-        // Lampiran di tab Naskah, satu per halaman. Penandanya butuh isi lampiran, yang tidak ada di baris ringkas.
-        $daftarLampiran = $this->tab === 'naskah' ? $this->naskah->baris()->where('bagian', 'lampiran')->get() : collect();
-        $penandaLampiran = $daftarLampiran->isNotEmpty() ? TemplateNaskah::penanda($this->naskah, $daftarLampiran) : [];
-        $bukaLampiran = $this->tampilNaskah === 'lampiran' && $daftarLampiran->isNotEmpty();
-
-        if ($bukaLampiran) {
-            $this->lampiran = $daftarLampiran->contains('id', $this->lampiran) ? $this->lampiran : $daftarLampiran->first()->id;
-        }
-
-        $idTerlihat = match (true) {
-            $bukaLampiran => collect([$this->lampiran]),
-            $this->tab === 'kerja' && $blokAktif !== null => $terlihat->intersect($blokAktif['ids']),
-            default => collect(),
-        };
-
-        // Lampiran yang menunggu dikerjakan pemegang giliran; ditunjukkan di Matriks karena tempatnya di tab Naskah.
-        $lampiranMenunggu = match ($mode) {
-            AlurNaskah::MODE_TELITI => $ringkasLampiran->whereIn('status', $statusBelum),
-            AlurNaskah::MODE_SESUAIKAN => $ringkasLampiran->where('status', B::PERLU_PD),
-            default => collect(),
-        };
-        $idBerubah = $barisMatriks->whereIn('status', B::BERUBAH)->pluck('id')->values();
+        $idTerlihat = $this->tab === 'kerja' && $blokAktif !== null ? $terlihat->intersect($blokAktif['ids']) : collect();
+        $idBerubah = $semuaBaris->whereIn('status', B::BERUBAH)->pluck('id')->values();
         $posisiPerubahan = $this->perubahan === null ? false : $idBerubah->search($this->perubahan);
         $jejak = $idTerlihat->isEmpty() || $this->naskah->tahap === TahapNaskah::Draf ? collect() : $this->naskah->riwayat()
             ->whereIn('aksi', ['ubah_baris', 'tambah_baris'])->whereIn('baris_id', $idTerlihat)
@@ -604,15 +558,7 @@ class LayarKerja extends Component
             'jejak' => $jejak,
             'jumlahPerubahan' => $idBerubah->count(),
             'posisiPerubahan' => $posisiPerubahan === false ? null : $posisiPerubahan + 1,
-            'penanda' => array_replace(TemplateNaskah::penanda($this->naskah, $semuaBaris), $penandaLampiran),
-            'daftarLampiran' => $daftarLampiran,
-            'bukaLampiran' => $bukaLampiran,
-            'jumlahLampiran' => $ringkasLampiran->count(),
-            'keadaanLampiran' => $this->keadaanBlok($ringkasLampiran->pluck('id')->all(), $perId, $statusBelum, $berisian),
-            'lampiranMenunggu' => $lampiranMenunggu,
-            'matriksSelesai' => $barisMatriks->whereIn('status', $statusBelum)->isEmpty(),
-            'hitungMatriks' => $barisMatriks->countBy('status'),
-            'totalMatriks' => $barisMatriks->count(),
+            'penanda' => TemplateNaskah::penanda($this->naskah, $semuaBaris),
             'bisaTambahLampiran' => in_array($mode, [AlurNaskah::MODE_SUSUN, AlurNaskah::MODE_TELITI, AlurNaskah::MODE_SESUAIKAN], true),
             'hitung' => $hitung,
             'total' => $total,
@@ -649,7 +595,6 @@ class LayarKerja extends Component
             'isiVersi' => $this->versiTerpilih ? $this->naskah->versi()->find($this->versiTerpilih) : null,
             'bolehUnggah' => $this->bolehUnggah($alur),
             'blokNaskah' => match (true) {
-                $bukaLampiran => [],
                 $banding => BandingNaskah::susun($this->naskah, $this->naskah->baris()->get()),
                 $this->tab === 'naskah' => TataLetakNaskah::susun($this->naskah, $this->naskah->baris()->get()),
                 default => [],

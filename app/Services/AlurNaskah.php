@@ -662,8 +662,7 @@ class AlurNaskah
         [$lampiran, $baris] = $belum->partition(fn (string $bagian) => $bagian === 'lampiran');
         $nama = array_filter([
             $baris->isNotEmpty() ? "{$baris->count()} baris" : null,
-            // Lampiran tidak ada di Matriks; disebut tempatnya supaya mudah ditemukan.
-            $lampiran->isNotEmpty() ? "{$lampiran->count()} lampiran (tab Naskah)" : null,
+            $lampiran->isNotEmpty() ? "{$lampiran->count()} lampiran" : null,
         ]);
 
         return $nama ? implode(' dan ', $nama) . ' belum diperiksa.' : null;

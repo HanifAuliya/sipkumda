@@ -1,6 +1,5 @@
 /**
- * PDF lampiran menjadi isi editor: dibaca di browser (./pdf-ke-html, dimuat saat dipakai), lalu kepala "LAMPIRAN ..."
- * dan tanda tangannya dibuang server, karena keduanya dibuat otomatis.
+ * PDF lampiran menjadi isi editor: dibaca di browser (./pdf-ke-html, dimuat saat dipakai), lalu dibersihkan server.
  *
  * @returns {Promise<{html?: string, catatan?: string, galat?: string}>}
  */

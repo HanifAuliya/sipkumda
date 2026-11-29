@@ -764,7 +764,7 @@ describe('penomoran dan tabel', function () {
         $tipe = array_column(TataLetakNaskah::susun(new Naskah(['jenis' => 'Keputusan Bupati']), $baris), 'tipe');
 
         expect(array_search('lampiran', $tipe))->toBeGreaterThan(array_search('penutup', $tipe))
-            ->and(end($tipe))->toBe('ttd');
+            ->and(array_slice($tipe, -2))->toBe(['lampiran', 'teks']);
     });
 
     it('tabel tercetak di Word dan PDF', function () {

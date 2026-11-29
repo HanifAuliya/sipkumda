@@ -25,7 +25,6 @@ class BandingNaskah
         $penandaAwal = self::penandaAwal($naskah, $baris);
         $blok = [];
         $sebelumnya = null;
-        $lampiran = TataLetakNaskah::lampiranBaru($baris);
 
         foreach (TataLetakNaskah::lampiranDiAkhir($baris) as $item) {
             $lama = (string) $item->rumusan_awal;
@@ -40,16 +39,8 @@ class BandingNaskah
 
                 // Lampiran editor dan PDF tidak bisa ditandai per kata: yang tampil versi terakhirnya, dan tombol
                 // di tepi kertas menandai bahwa lampiran itu berubah.
-                if ($item->berkas()) {
-                    TataLetakNaskah::tutupLampiran($blok, $lampiran);
-                    $blok[] = TataLetakNaskah::blokBerkas($item, $baru !== '' ? $baru : $lama, $penanda[$item->id] ?? 'Lampiran');
-                } elseif ($item->html()) {
-                    TataLetakNaskah::bukaLampiran($blok, $lampiran, $item->terhapus() ? null : ($penanda[$item->id] ?? 'Lampiran'));
-                    $blok[] = ['tipe' => 'html', 'html' => HtmlLampiran::untukTampil($baru !== '' ? $baru : $lama, FormatDokumen::lebarIsiPx($naskah->jenis))];
-                } else {
-                    TataLetakNaskah::bukaLampiran($blok, $lampiran, $item->terhapus() ? null : ($penanda[$item->id] ?? 'Lampiran'));
-                    $blok[] = ['tipe' => 'teks', 'baris' => self::teks($lama, $baru, true)];
-                }
+                array_push($blok, ...TataLetakNaskah::blokLampiran($naskah, $item, $baru !== '' ? $baru : $lama, $penanda[$item->id] ?? null,
+                    $item->html() || $item->berkas() ? null : self::teks($lama, $baru, true)));
                 TataLetakNaskah::tandaiAsal($blok, $jumlahAwal, $item->id);
                 self::tandaiUbahan($blok, $jumlahAwal, in_array($item->status, NaskahBaris::BERUBAH, true));
 
@@ -77,8 +68,6 @@ class BandingNaskah
             TataLetakNaskah::tandaiAsal($blok, $jumlahAwal, $item->id);
             self::tandaiUbahan($blok, $jumlahAwal, in_array($item->status, NaskahBaris::BERUBAH, true));
         }
-
-        TataLetakNaskah::tutupLampiran($blok, $lampiran);
 
         return $blok;
     }

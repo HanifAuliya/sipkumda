@@ -817,8 +817,9 @@ describe('pembaca Word', function () {
 
         expect($baris->where('bagian', 'diktum')->pluck('teks')->all())->toBe(['Menetapkan penerima.', "Besaran hibah.\nLanjutan kedua."])
             ->and($baris->where('bagian', 'menimbang')->pluck('teks')->all())->toBe(['bahwa satu;', 'bahwa dua;'])
-            // Lampirannya masuk ke editor, tanpa kepala dan tanda tangan yang dibuat otomatis.
-            ->and($baris->where('bagian', 'lampiran')->values()->all())->toBe([['bagian' => 'lampiran', 'label' => null, 'teks' => '<p>Daftar penerima</p>', 'format' => 'html']])
+            // Lampirannya masuk ke editor apa adanya, termasuk kepala dan tanda tangannya.
+            ->and($baris->where('bagian', 'lampiran')->values()->all())->toEqual([['bagian' => 'lampiran', 'label' => null, 'format' => 'html',
+                'teks' => '<p>LAMPIRAN</p><p>KEPUTUSAN BUPATI HULU SUNGAI TENGAH</p><p>NOMOR ... TAHUN 2025</p><p>TENTANG</p><p>PENETAPAN HIBAH</p><p>Daftar penerima</p><p>BUPATI HULU SUNGAI TENGAH,</p><p>SAMSUL RIZAL</p>']])
             ->and($hasil['peringatan'])->toBeEmpty();
     });
 
@@ -896,16 +897,17 @@ describe('bagian wajib dan lembar kerja', function () {
 
         $kedua = $this->alur->tambahSetelah($pertama, $this->pd);
         $kedua->update(['rumusan_awal' => 'DAFTAR B']);
-        $kepala = collect(TataLetakNaskah::susun($n, $n->baris()->get()))->where('tipe', 'lampiran')->pluck('kepala.0')->all();
+        $halaman = fn () => collect(TataLetakNaskah::susun($n, $n->baris()->get()))->where('tipe', 'lampiran')->count();
 
-        expect($kepala)->toBe(['LAMPIRAN I', 'LAMPIRAN II']);
+        // Masing-masing mulai di halaman baru.
+        expect($halaman())->toBe(2);
         Livewire::actingAs($this->pd)
             ->test(BarisKerja::class, ['baris' => $kedua, 'naskah' => $n])
             ->assertSeeHtml('aria-label="Hapus lampiran ini"');
 
         $this->alur->buangSaatMenyusun($kedua, $this->pd);
         expect(B::find($kedua->id))->toBeNull()
-            ->and(collect(TataLetakNaskah::susun($n, $n->baris()->get()))->where('tipe', 'lampiran')->pluck('kepala.0')->all())->toBe(['LAMPIRAN']);
+            ->and($halaman())->toBe(1);
     });
 
     it('lembar kerja memakai header jalur dengan badge jenis dokumen', function () {

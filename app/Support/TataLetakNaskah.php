@@ -15,6 +15,7 @@ use Illuminate\Support\Collection;
  * - daftar  : Menimbang/Mengingat/Memperhatikan dengan label dan butir bernomor
  * - teks    : isi pasal, tiap baris punya tingkat dan nomor
  * - diktum  : KESATU, KEDUA pada Keputusan Bupati, tiap diktum bisa memuat butir
+ * - lampiran: pergantian halaman, lalu isi lampirannya (html, teks, atau berkas PDF)
  * - penutup : blok Ditetapkan, Diundangkan, Berita Daerah, dan Tembusan
  *
  * Susunannya mengikuti produk hukum yang terbit di JDIH Kabupaten Hulu Sungai Tengah.
@@ -33,7 +34,6 @@ class TataLetakNaskah
         $penanda = TemplateNaskah::penanda($naskah, $baris);
         $blok = [];
         $sebelumnya = null;
-        $lampiran = self::lampiranBaru($baris);
 
         foreach (self::lampiranDiAkhir($baris) as $item) {
             $teks = $item->teksAkhir();
@@ -45,18 +45,7 @@ class TataLetakNaskah
 
             if ($item->bagian === 'lampiran') {
                 $jumlahAwal = count($blok);
-
-                if ($item->berkas()) {
-                    // PDF lampiran memuat kepala dan tanda tangannya sendiri; disisipkan apa adanya.
-                    self::tutupLampiran($blok, $lampiran);
-                    $blok[] = self::blokBerkas($item, $teks, $penanda[$item->id] ?? 'Lampiran');
-                } else {
-                    // Satu baris satu lampiran: LAMPIRAN, atau LAMPIRAN I, II bila lebih dari satu.
-                    self::bukaLampiran($blok, $lampiran, $penanda[$item->id] ?? 'Lampiran');
-                    $blok[] = $item->html()
-                        ? ['tipe' => 'html', 'html' => HtmlLampiran::untukTampil($teks, FormatDokumen::lebarIsiPx($naskah->jenis))]
-                        : ['tipe' => 'teks', 'baris' => self::barisTeks($teks, true)];
-                }
+                array_push($blok, ...self::blokLampiran($naskah, $item, $teks, $penanda[$item->id] ?? null));
                 self::tandaiAsal($blok, $jumlahAwal, $item->id);
 
                 continue;
@@ -82,33 +71,7 @@ class TataLetakNaskah
             self::tandaiAsal($blok, $jumlahAwal, $item->id);
         }
 
-        self::tutupLampiran($blok, $lampiran);
-
         return $blok;
-    }
-
-    /**
-     * Bekal mencetak lampiran: kepalanya mengulang judul naskah, tanda tangannya mengulang
-     * jabatan dan nama pada penutup (tanpa tempat dan tanggal).
-     *
-     * @param  Collection<int, NaskahBaris>  $baris
-     * @return array{judul: list<string>, jabatan: list<string>, terbuka: bool}
-     */
-    public static function lampiranBaru(Collection $baris): array
-    {
-        $judul = $baris->firstWhere('bagian', 'judul')?->teksAkhir();
-        $penutup = self::penutup($baris->firstWhere('bagian', 'penutup')?->teksAkhir())['ditetapkan'];
-        $jabatan = array_values(array_filter($penutup, fn (string $b) => ! self::barisTempatTanggal($b)));
-
-        while ($jabatan && $jabatan[0] === '') {
-            array_shift($jabatan);
-        }
-
-        return [
-            'judul' => self::barisIsi($judul),
-            'jabatan' => $jabatan ?: [self::KOP . ','],
-            'terbuka' => false,
-        ];
     }
 
     /**
@@ -126,19 +89,21 @@ class TataLetakNaskah
     }
 
     /**
-     * Baris lampiran yang diberi penanda (misalnya "LAMPIRAN II") memulai halaman lampiran baru;
-     * tanpa penanda (baris dihapus di matriks), barisnya menyambung lampiran yang sedang terbuka.
-     * Lampiran sebelumnya ditutup dengan tanda tangan.
+     * Satu lampiran: mulai di halaman baru dan dicetak apa adanya. Judul "LAMPIRAN ..." dan tanda tangannya ditulis
+     * Perangkat Daerah di dalam lampirannya, tidak dibuat di sini.
+     *
+     * @param  ?list<array>  $baris  isi lampiran teks lama yang sudah disusun; null berarti disusun dari $isi
+     * @return list<array>
      */
-    public static function bukaLampiran(array &$blok, array &$lampiran, ?string $label): void
+    public static function blokLampiran(Naskah $naskah, NaskahBaris $item, ?string $isi, ?string $penanda, ?array $baris = null): array
     {
-        if ($lampiran['terbuka'] && blank($label)) {
-            return;
+        if ($item->berkas()) {
+            return [self::blokBerkas($item, $isi, $penanda)];
         }
 
-        self::tutupLampiran($blok, $lampiran);
-        $blok[] = ['tipe' => 'lampiran', 'kepala' => [filled($label) ? mb_strtoupper(trim($label)) : 'LAMPIRAN', ...$lampiran['judul']]];
-        $lampiran['terbuka'] = true;
+        return [['tipe' => 'lampiran'], $item->html()
+            ? ['tipe' => 'html', 'html' => HtmlLampiran::untukTampil($isi, FormatDokumen::lebarIsiPx($naskah->jenis))]
+            : ['tipe' => 'teks', 'baris' => $baris ?? self::barisTeks($isi, true)]];
     }
 
     /**
@@ -150,14 +115,6 @@ class TataLetakNaskah
     public static function blokBerkas(NaskahBaris $baris, ?string $id, ?string $label): array
     {
         return ['tipe' => 'berkas', 'label' => mb_strtoupper(trim($label ?: 'Lampiran')), 'berkas' => $baris->berkasLampiran($id)];
-    }
-
-    public static function tutupLampiran(array &$blok, array &$lampiran): void
-    {
-        if ($lampiran['terbuka']) {
-            $blok[] = ['tipe' => 'ttd', 'baris' => $lampiran['jabatan']];
-            $lampiran['terbuka'] = false;
-        }
     }
 
     /** Mencatat baris asal tiap blok, supaya pratinjau bisa menyorot baris yang sedang dikerjakan. */

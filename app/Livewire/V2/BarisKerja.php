@@ -11,7 +11,6 @@ use App\Services\PembacaLampiranWord;
 use App\Support\BandingRumusan;
 use App\Support\FormatDokumen;
 use App\Support\HtmlLampiran;
-use App\Support\TataLetakNaskah;
 use App\Support\TemplateNaskah;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -111,7 +110,7 @@ class BarisKerja extends Component
         return $this->hasilBaca($html, $pembaca->gambar);
     }
 
-    /** Hasil baca PDF dari browser: dibersihkan, dan kepala serta tanda tangannya dibuang karena dibuat otomatis. */
+    /** Hasil baca PDF dari browser, dibersihkan sebelum masuk ke editor. */
     public function rapikanLampiran(string $html, AlurNaskah $alur): array
     {
         $this->pastikanBisaMengisiLampiran($alur);
@@ -120,12 +119,12 @@ class BarisKerja extends Component
             return ['galat' => 'Isi PDF terlalu panjang. Pecah menjadi beberapa lampiran.'];
         }
 
-        return $this->hasilBaca(HtmlLampiran::bersihkan($html), 0, 'Hasil baca PDF bisa meleset, terutama tabel dan pergantian barisnya. Cocokkan dulu dengan PDF-nya.');
+        return $this->hasilBaca($html, 0, 'Hasil baca PDF bisa meleset, terutama tabel dan pergantian barisnya. Cocokkan dulu dengan PDF-nya.');
     }
 
     private function hasilBaca(?string $html, int $gambar, string $catatan = ''): array
     {
-        $html = HtmlLampiran::bersihkan(HtmlLampiran::tanpaKepalaTtd($html, $this->naskah->tentang));
+        $html = HtmlLampiran::bersihkan($html);
 
         if (! $html) {
             return ['galat' => 'File tidak memuat isi yang bisa dibaca.'];
@@ -214,12 +213,8 @@ class BarisKerja extends Component
     public function tambah(AlurNaskah $alur): void
     {
         Gate::authorize('view', $this->naskah);
-        $baru = $alur->tambahSetelah($this->baris, auth()->user());
+        $alur->tambahSetelah($this->baris, auth()->user());
         $this->dispatch('struktur-berubah');
-
-        if ($baru->bagian === 'lampiran') {
-            $this->dispatch('lampiran-dipilih', id: $baru->id);
-        }
     }
 
     public function buang(AlurNaskah $alur): void
@@ -288,10 +283,10 @@ class BarisKerja extends Component
     }
 
     /**
-     * Bekal halaman lampiran (editor atau PDF): kertas dengan ukuran Format Dokumen, kepala "LAMPIRAN ..." dan
-     * tanda tangan yang dibuat otomatis. Null untuk baris lain dan lampiran teks lama, yang tetap memakai kartu biasa.
+     * Bekal halaman lampiran (editor atau PDF): kertas kosong dengan ukuran Format Dokumen. Null untuk baris lain dan
+     * lampiran teks lama, yang tetap memakai kartu biasa.
      *
-     * @return array{nama: string, gaya: string, lebarPx: float, lebarIsi: float, kepala: list<string>, jabatan: list<string>}|null
+     * @return array{nama: string, gaya: string, lebarPx: float, lebarIsi: float}|null
      */
     private function kertasLampiran(): ?array
     {
@@ -299,9 +294,8 @@ class BarisKerja extends Component
             return null;
         }
 
-        $baris = $this->naskah->baris()->whereIn('bagian', ['judul', 'penutup', 'lampiran'])->get();
-        $bekal = TataLetakNaskah::lampiranBaru($baris);
-        $penanda = TemplateNaskah::penanda($this->naskah, $baris->where('bagian', 'lampiran')->values())[$this->baris->id] ?? null;
+        $baris = $this->naskah->baris()->where('bagian', 'lampiran')->get();
+        $penanda = TemplateNaskah::penanda($this->naskah, $baris)[$this->baris->id] ?? null;
         ['f' => $f, 'spasi' => $spasi] = CetakNaskah::tampilanLayar($this->naskah->jenis, []);
         ['gaya' => $gaya, 'lebarPx' => $lebarPx] = FormatDokumen::gayaKertas($f, $spasi);
 
@@ -310,8 +304,6 @@ class BarisKerja extends Component
             'gaya' => $gaya,
             'lebarPx' => $lebarPx,
             'lebarIsi' => FormatDokumen::lebarIsiPx($this->naskah->jenis),
-            'kepala' => [mb_strtoupper(trim($penanda ?: 'Lampiran')), ...$bekal['judul']],
-            'jabatan' => $bekal['jabatan'],
         ];
     }
 }

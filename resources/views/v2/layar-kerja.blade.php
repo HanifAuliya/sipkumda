@@ -17,9 +17,9 @@
         B::USUL_HAPUS => 'bg-rose-400',
     ];
     $pilihanFilter = [
-        'semua' => ['Semua baris', $totalMatriks],
-        'belum' => ['Belum diperiksa', collect($statusBelum)->sum(fn ($s) => $hitungMatriks[$s] ?? 0)],
-        'perlu' => ['Perlu perbaikan PD', $hitungMatriks[B::PERLU_PD] ?? 0],
+        'semua' => ['Semua baris', $total],
+        'belum' => ['Belum diperiksa', $jumlahBelum],
+        'perlu' => ['Perlu perbaikan PD', $hitung[B::PERLU_PD] ?? 0],
         'diubah' => ['Yang diubah', $jumlahPerubahan],
         'berubah' => ['Berubah sejak giliran lalu', null],
     ];
@@ -58,6 +58,8 @@
             });
             requestAnimationFrame(() => requestAnimationFrame(() => this.siap = true));
         },
+        {{-- Lampiran sudah berupa kertas seukuran cetakan: pratinjaunya ditutup supaya kertasnya muat. --}}
+        get diLampiran() { return this.$wire.blok.startsWith('lampiran'); },
         get gaya() {
             const pilih = (ids) => ids.map((id) => `.kertas-pratinjau [data-baris='${id}']`).join(',');
             return (this.sorot.length ? `${pilih(this.sorot)}{background:rgb(94 114 228 / .1)}` : '')
@@ -205,6 +207,9 @@
             @foreach ($daftarBlok as $b)
                 @php $aktif = $blokAktif['kunci'] === $b['kunci'] && $tab === 'kerja'; @endphp
 
+                @if ($b['bagian'] === 'lampiran')
+                    <div class="mx-3 my-2 border-t border-slate-200 dark:border-navy-700" role="separator"></div>
+                @endif
                 @if ($b['anak'] && ! ($daftarBlok->get($loop->index - 1)['anak'] ?? false))
                     <p class="px-3 pt-4 pb-1.5 text-sm font-bold text-slate-500 dark:text-slate-400">Batang Tubuh</p>
                 @endif
@@ -218,7 +223,9 @@
                     ])>
                     <span class="min-w-0 flex-1">
                         <span class="block text-sm font-semibold">{{ $b['nama'] }}</span>
-                        @if ($b['sub'])
+                        @if ($b['bagian'] === 'lampiran')
+                            <span @class(['mt-0.5 block text-sm', 'text-white/85 dark:text-white' => $aktif, 'text-slate-500 dark:text-slate-400' => ! $aktif])>Di luar isi matriks</span>
+                        @elseif ($b['sub'])
                             <span @class(['mt-0.5 line-clamp-2 block text-sm', 'text-white/85 dark:text-white' => $aktif, 'text-slate-500 dark:text-slate-400' => ! $aktif])>{{ $b['sub'] }}</span>
                         @endif
                     </span>
@@ -260,29 +267,6 @@
             @endif
             @endforeach
 
-            @if ($jumlahLampiran)
-                {{-- Lampiran bukan baris Matriks; pintunya di sini supaya mudah ditemukan, halamannya di tab Naskah. --}}
-                <div class="mt-3 border-t border-slate-100 pt-3 dark:border-navy-800">
-                    <button type="button" wire:click="pilihLampiran" x-on:click="sidebarOpen = false" @if ($bukaLampiran) aria-current="step" @endif
-                        @class([
-                            'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition',
-                            'bg-primary-500 text-white shadow-soft' => $bukaLampiran,
-                            'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800' => ! $bukaLampiran,
-                        ])>
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-sm font-semibold">Lampiran{{ $jumlahLampiran > 1 ? " ({$jumlahLampiran})" : '' }}</span>
-                            <span @class(['mt-0.5 block text-sm', 'text-white/85 dark:text-white' => $bukaLampiran, 'text-slate-500 dark:text-slate-400' => ! $bukaLampiran])>Di tab Naskah</span>
-                        </span>
-                        @if ($keadaanLampiran === 'perlu')
-                            <i @class(['bi bi-exclamation-circle-fill', 'text-white' => $bukaLampiran, 'text-rose-500' => ! $bukaLampiran]) title="Ada lampiran yang perlu diperbaiki"></i>
-                        @elseif ($keadaanLampiran === 'selesai')
-                            <i @class(['bi bi-check-circle-fill', 'text-white' => $bukaLampiran, 'text-emerald-500' => ! $bukaLampiran]) title="Selesai"></i>
-                        @else
-                            <i @class(['bi bi-circle', 'text-white/70' => $bukaLampiran, 'text-slate-300 dark:text-navy-600' => ! $bukaLampiran]) title="Belum selesai"></i>
-                        @endif
-                    </button>
-                </div>
-            @endif
         </nav>
 
         <div class="space-y-4 border-t border-slate-100 p-4 dark:border-navy-800">
@@ -332,23 +316,6 @@
                         @endif
                     </button>
                 @endforeach
-                @if ($jumlahLampiran)
-                    <button type="button" wire:click="pilihLampiran" title="Lampiran (di tab Naskah)" aria-label="Lampiran, di tab Naskah" @if ($bukaLampiran) aria-current="step" @endif
-                        @class([
-                            'relative grid size-10 shrink-0 place-items-center rounded-lg text-sm transition',
-                            'bg-primary-500 text-white shadow-soft' => $bukaLampiran,
-                            'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-800' => ! $bukaLampiran,
-                        ])>
-                        <i class="bi bi-paperclip text-base" aria-hidden="true"></i>
-                        @if (in_array($keadaanLampiran, ['perlu', 'selesai'], true))
-                            <span @class([
-                                'absolute top-1 right-1 size-2.5 rounded-full ring-2 ring-white dark:ring-navy-900',
-                                'bg-rose-500' => $keadaanLampiran === 'perlu',
-                                'bg-emerald-500' => $keadaanLampiran === 'selesai',
-                            ]) aria-hidden="true"></span>
-                        @endif
-                    </button>
-                @endif
             </nav>
             <div class="my-2 h-px w-8 shrink-0 bg-slate-100 dark:bg-navy-800" aria-hidden="true"></div>
             <a href="{{ $kembali }}" class="grid size-10 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-navy-900 dark:text-slate-400 dark:hover:bg-navy-800 dark:hover:text-white"
@@ -364,12 +331,12 @@
             {{-- Ikon tab disembunyikan saat lajurnya sempit. Bila tab dan tombol aksi tidak muat sebaris, tombol aksi turun ke baris berikutnya. --}}
             <x-ui.tabs class="max-w-full max-lg:grow max-sm:[&_[role=tab]]:px-2.5 [&_i]:hidden @3xl:[&_i]:inline-block">
                 @foreach ($tabs as $kunci => [$ikon, $nama])
-                    <x-ui.tab :active="$tab === $kunci" :icon="$ikon" :count="$kunci === 'naskah' && $lampiranMenunggu->isNotEmpty() ? $lampiranMenunggu->count() : null" wire:click="$set('tab', '{{ $kunci }}')" wire:key="tab-{{ $kunci }}">{{ $nama }}</x-ui.tab>
+                    <x-ui.tab :active="$tab === $kunci" :icon="$ikon" wire:click="$set('tab', '{{ $kunci }}')" wire:key="tab-{{ $kunci }}">{{ $nama }}</x-ui.tab>
                 @endforeach
             </x-ui.tabs>
 
             <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-                <x-ui.button variant="outline" icon="layout-sidebar-reverse" x-cloak x-show="! pratinjau && $wire.tab === 'kerja'" x-on:click="pratinjau = true">Pratinjau Naskah</x-ui.button>
+                <x-ui.button variant="outline" icon="layout-sidebar-reverse" x-cloak x-show="! pratinjau && $wire.tab === 'kerja' && ! diLampiran" x-on:click="pratinjau = true">Pratinjau Naskah</x-ui.button>
                 @php
                     // Satu tombol utama untuk maju; mundur dan tindakan sampingan dikumpulkan supaya kepala halaman tidak penuh.
                     // Buka kunci tidak ditampilkan di sini: tempatnya di halaman Nota Dinas & Tanda Tangan.
@@ -421,7 +388,7 @@
         </div>
 
         <div x-data x-on:blok-berubah.window="$nextTick(() => $el.scrollTop = 0)" class="flex-1 overflow-y-auto">
-            <main class="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 transition-opacity duration-150 sm:px-6" wire:loading.class="opacity-60" wire:target="tab, pilihBlok, pilihLampiran, bukaNaskah, keperubahan">
+            <main class="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 transition-opacity duration-150 sm:px-6" wire:loading.class="opacity-60" wire:target="tab, pilihBlok, bukaNaskah, keperubahan">
                 @php
                     $hambatanUtama = collect($aksi)->pluck('hambatan')->filter()->first();
                     // Isian "…" sudah dirinci (dan bisa diklik) di daftar peringatan, jadi tidak ditulis dua kali.
@@ -519,15 +486,6 @@
                     </x-ui.alert>
                 @endif
 
-                @if ($tab === 'kerja' && $lampiranMenunggu->isNotEmpty() && ($mode === A::MODE_SESUAIKAN || $matriksSelesai))
-                    <x-ui.alert type="warning" icon="paperclip">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span>{{ $lampiranMenunggu->count() }} lampiran {{ $mode === A::MODE_SESUAIKAN ? 'perlu Anda perbaiki' : 'belum diperiksa' }}. Lampiran ada di tab Naskah.</span>
-                            <x-ui.button size="sm" variant="outline" icon="paperclip" wire:click="pilihLampiran({{ $lampiranMenunggu->first()->id }})">Buka Lampiran</x-ui.button>
-                        </div>
-                    </x-ui.alert>
-                @endif
-
                 @unless ($naskah->giliranMilik(auth()->user()) || $tahap === TahapNaskah::Selesai)
                     <x-ui.alert type="primary" icon="eye-fill">
                         Hanya baca. Saat ini giliran <strong>{{ $tahap->peran() }}</strong>{{ $tahap->peran() === 'Peneliti' && $naskah->peneliti ? ' ('.$naskah->peneliti->nama_user.')' : '' }}.
@@ -545,24 +503,33 @@
 
                 <x-ui.card :padding="false"
                     :title="$blokAktif['nama'].($blokAktif['sub'] ? ': '.$blokAktif['sub'] : '')"
-                    :description="match ($mode) {
-                        A::MODE_SUSUN => TemplateNaskah::PETUNJUK[$blokAktif['bagian']],
-                        A::MODE_TELITI => 'Tetap bila rumusan sudah benar. Ubah bila Anda bisa memperbaikinya sendiri. Minta PD Perbaiki bila hanya PD yang tahu isinya, misalnya data atau besaran.',
+                    :description="match (true) {
+                        $blokAktif['bagian'] === 'lampiran' => 'Lembar bebas seperti Word. Tidak masuk matriks; dicetak di halaman baru sesudah isi naskah.',
+                        $mode === A::MODE_SUSUN => TemplateNaskah::PETUNJUK[$blokAktif['bagian']],
+                        $mode === A::MODE_TELITI => 'Tetap bila rumusan sudah benar. Ubah bila Anda bisa memperbaikinya sendiri. Minta PD Perbaiki bila hanya PD yang tahu isinya, misalnya data atau besaran.',
                         default => null,
                     }">
                     @if ($tahap !== TahapNaskah::Draf && $mode !== A::MODE_SESUAIKAN)
                         <x-slot:actions>
                             @php $blokSelesai = $selesaiBlok === count($blokAktif['ids']); @endphp
-                            <x-ui.badge :color="$blokSelesai ? 'success' : 'danger'" :icon="$blokSelesai ? 'check2-circle' : 'exclamation-circle'" size="lg">{{ $selesaiBlok }} dari {{ count($blokAktif['ids']) }} baris diperiksa</x-ui.badge>
+                            <x-ui.badge :color="$blokSelesai ? 'success' : 'danger'" :icon="$blokSelesai ? 'check2-circle' : 'exclamation-circle'" size="lg">{{ $selesaiBlok }} dari {{ count($blokAktif['ids']) }} {{ $blokAktif['bagian'] === 'lampiran' ? 'lampiran' : 'baris' }} diperiksa</x-ui.badge>
                         </x-slot:actions>
                     @endif
 
                     {{-- Satu kartu per baris dengan jarak di antaranya, supaya batas antarpasal terlihat jelas. --}}
                     <div class="space-y-4 rounded-b-2xl bg-slate-50 p-3 sm:p-4 dark:border-navy-800 dark:bg-navy-950/40">
                         @foreach ($daftarBaris as $b)
+                            {{-- Penanda lampiran tidak ikut kunci: ia berubah saat lampiran mulai diisi, dan editornya jangan sampai dibuat ulang. --}}
                             <livewire:v2.baris-kerja :baris="$b" :naskah="$naskah" :penanda="$penanda[$b->id] ?? null" :jejak="$jejak[$b->id] ?? []"
-                                :wire:key="'baris-'.$b->id.'-'.$naskah->giliran.'-'.($penanda[$b->id] ?? '').(in_array($b->bagian, ['judul', 'diktum'], true) ? '-'.md5($naskah->tentang) : '')" />
+                                :wire:key="'baris-'.$b->id.'-'.$naskah->giliran.'-'.($b->bagian === 'lampiran' ? '' : $penanda[$b->id] ?? '').(in_array($b->bagian, ['judul', 'diktum'], true) ? '-'.md5($naskah->tentang) : '')" />
                         @endforeach
+
+                        @if ($blokAktif['bagian'] === 'lampiran' && $bisaTambahLampiran)
+                            <button type="button" wire:click="tambahLampiran" wire:loading.attr="disabled" wire:target="tambahLampiran"
+                                class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-sm font-semibold text-slate-600 transition hover:border-primary-400 hover:bg-primary-50 hover:text-primary-700 dark:border-navy-700 dark:text-slate-300 dark:hover:border-primary-500 dark:hover:bg-primary-500/10 dark:hover:text-primary-300">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Tambah Lampiran
+                            </button>
+                        @endif
                     </div>
                 </x-ui.card>
             @else
@@ -573,30 +540,15 @@
                 </x-ui.card>
             @endif
         @elseif ($tab === 'naskah')
-            {{-- Lampiran hanya ada di sini; satu tab untuk setiap lampiran. --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex max-w-full flex-wrap items-center gap-2">
+                @if ($tahap !== TahapNaskah::Draf)
                     <x-ui.tabs class="max-w-full" aria-label="Tampilan naskah">
-                        <x-ui.tab icon="file-earmark-text" :active="! $banding && ! $bukaLampiran" wire:click="bukaNaskah" wire:key="lihat-cetak">Naskah</x-ui.tab>
-                        @if ($tahap !== TahapNaskah::Draf)
-                            <x-ui.tab icon="layout-split" :active="$banding" wire:click="bukaNaskah('banding')" wire:key="lihat-banding">Perbandingan</x-ui.tab>
-                        @endif
-                        @foreach ($daftarLampiran as $l)
-                            <x-ui.tab class="whitespace-nowrap" :active="$bukaLampiran && $l->id === $lampiran" wire:click="pilihLampiran({{ $l->id }})" wire:key="tab-lampiran-{{ $l->id }}">
-                                <span class="size-2.5 shrink-0 rounded-full ring-2 ring-white dark:ring-navy-800 {{ $titik[$l->status] }}" title="{{ B::LABEL_STATUS[$l->status] }}" aria-hidden="true"></span>
-                                {{ $penanda[$l->id] ?: ($daftarLampiran->count() > 1 ? 'Lampiran ' . $loop->iteration : 'Lampiran') }}
-                                @if (blank($l->teksAkhir()) && ! $l->terhapus())
-                                    <span class="font-normal opacity-70">· kosong</span>
-                                @endif
-                            </x-ui.tab>
-                        @endforeach
+                        <x-ui.tab icon="file-earmark-text" :active="! $banding" wire:click="bukaNaskah" wire:key="lihat-cetak">Naskah</x-ui.tab>
+                        <x-ui.tab icon="layout-split" :active="$banding" wire:click="bukaNaskah('banding')" wire:key="lihat-banding">Perbandingan</x-ui.tab>
                     </x-ui.tabs>
-                    @if ($bisaTambahLampiran && $daftarLampiran->isNotEmpty())
-                        <x-ui.button size="rapat" variant="outline-primary" icon="plus-lg" wire:click="tambahLampiran" loading="tambahLampiran">Tambah Lampiran</x-ui.button>
-                    @endif
-                </div>
+                @endif
 
-                @if ($bisaUnduh && ! $bukaLampiran)
+                @if ($bisaUnduh)
                     <div class="ml-auto flex flex-wrap justify-end gap-2">
                         @if ($urlGabungPdf)
                             {{-- Lampiran berupa PDF digabung di belakang naskah, di browser. --}}
@@ -622,18 +574,11 @@
                 @endif
             </div>
 
-            @if ($bukaLampiran)
-                @foreach ($daftarBaris as $b)
-                    {{-- Penanda tidak ikut kunci: ia berubah saat lampiran mulai diisi, dan editornya jangan sampai dibuat ulang. --}}
-                    <livewire:v2.baris-kerja :baris="$b" :naskah="$naskah" :penanda="$penanda[$b->id] ?? null" :jejak="$jejak[$b->id] ?? []" :wire:key="'lampiran-'.$b->id.'-'.$naskah->giliran" />
-                @endforeach
-            @else
                 @include('v2.partials.naskah-berhalaman', [
                     'keterangan' => $banding
                         ? collect(B::BERUBAH)->sum(fn (string $s) => $hitung[$s] ?? 0) . " baris berubah dari {$total} baris."
-                        : 'Bentuk naskah bila dicetak dari Word. Pergantian halaman di PDF bisa sedikit berbeda.',
+                        : 'Bentuk naskah bila dicetak dari Word, dengan lampirannya di belakang. Pergantian halaman di PDF bisa sedikit berbeda.',
                 ])
-            @endif
         @elseif ($tab === 'berkas')
             <div class="mx-auto max-w-4xl space-y-4">
                 <div class="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/70 dark:divide-navy-800 dark:bg-navy-900 dark:ring-navy-800">
@@ -791,7 +736,7 @@
     </div>
 
     {{-- Pratinjau naskah: bisa digulir sendiri dan menyorot bagian yang sedang dikerjakan. --}}
-    <aside x-show="pratinjau && $wire.tab === 'kerja'" x-cloak aria-label="Pratinjau naskah"
+    <aside x-show="pratinjau && $wire.tab === 'kerja' && ! diLampiran" x-cloak aria-label="Pratinjau naskah"
         class="fixed inset-0 z-40 flex flex-col bg-surface xl:static xl:z-auto xl:w-[34rem] xl:shrink-0 2xl:w-[42rem] dark:bg-navy-950 dark:ring-1 dark:ring-white/5">
         <style wire:ignore x-text="gaya"></style>
         <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 dark:border-navy-800 dark:bg-navy-900">

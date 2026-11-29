@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\NaskahBaris;
 use App\Support\FormatDokumen;
-use App\Support\HtmlLampiran;
 use App\Support\PenomoranWord;
 use App\Support\TataLetakNaskah;
 use DOMElement;
@@ -72,8 +71,8 @@ class PembacaNaskahWord
     }
 
     /**
-     * Lampiran di dalam Word: sejak tulisan "LAMPIRAN" sampai akhir dokumen. Setiap kepala lampiran memulai baris baru;
-     * kepala dan tanda tangannya dibuang karena dibuat otomatis.
+     * Lampiran di dalam Word: sejak tulisan "LAMPIRAN" sampai akhir dokumen. Setiap kepala lampiran memulai baris baru.
+     * Kepala dan tanda tangannya ikut masuk, karena lampiran dicetak apa adanya.
      */
     private function bacaLampiran(DOMElement $awal): void
     {
@@ -104,11 +103,8 @@ class PembacaNaskahWord
             $terakhir = array_key_last($this->baris);
         }
 
-        $judul = collect($this->baris)->where('bagian', 'judul')->pluck('teks')->implode(' ');
-        $tentang = preg_match('/\bTENTANG\b(.*)$/isu', $judul, $m) ? $m[1] : $judul;
-
         $this->baris[$terakhir]['format'] = NaskahBaris::FORMAT_HTML;
-        $this->baris[$terakhir]['teks'] .= HtmlLampiran::tanpaKepalaTtd($this->pembacaLampiran->html($nodes), $tentang);
+        $this->baris[$terakhir]['teks'] .= $this->pembacaLampiran->html($nodes);
 
         if ($this->pembacaLampiran->gambar > 0) {
             $this->peringatan[] = 'Gambar di lampiran tidak ikut terbaca.';
@@ -362,7 +358,7 @@ class PembacaNaskahWord
 
         if (preg_match('/^LAMPIRAN\b/u', $teks) && $this->bagian !== 'judul') {
             $this->bagian = 'lampiran';
-            $this->peringatan[] = 'Lampiran di dalam matriks tidak dibaca. Ambil lampirannya dari file Word atau PDF di tab Naskah.';
+            $this->peringatan[] = 'Lampiran di dalam matriks tidak dibaca. Ambil lampirannya dari file Word atau PDF di bagian Lampiran.';
 
             return;
         }

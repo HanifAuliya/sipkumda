@@ -1,7 +1,7 @@
 {{--
     Selembar kertas lampiran: ukuran, tepi, dan huruf sama dengan PDF (FormatDokumen::gayaKertas), diperkecil bila layar
-    lebih sempit. Kepala dan tanda tangan dibuat otomatis, jadi hanya ditampilkan; isinya di slot.
-    Garis abu-abu tipis memperkirakan batas halaman (.kertas-lampiran di resources/css/app.css).
+    lebih sempit. Garis abu-abu tipis memperkirakan batas halaman (.kertas-lampiran di resources/css/app.css); pergantian
+    halaman yang disisipkan dipanjangkan sampai garis itu (resources/js/ruang-halaman.js).
 
     <x-naskah.kertas-lampiran :kertas="$kertas">isi</x-naskah.kertas-lampiran>   $kertas dari BarisKerja::kertasLampiran()
 --}}
@@ -16,20 +16,8 @@
     }"
     x-init="ukur(); new ResizeObserver(() => ukur()).observe($el)" {{ $attributes }}>
     <div x-bind:style="{ zoom: skala }" style="{{ $kertas['gaya'] }}" class="kertas-naskah kertas-lampiran mx-auto shadow-card">
-        <div class="isi-kertas">
-            <div class="kepala-lampiran otomatis" title="Dibuat otomatis dari judul naskah">
-                @foreach ($kertas['kepala'] as $baris)
-                    <p>{{ $baris }}</p>
-                @endforeach
-            </div>
-
+        <div class="isi-kertas" x-init="$ruangHalaman($el)">
             {{ $slot }}
-
-            <div class="penutup ditetapkan otomatis" title="Dibuat otomatis dari bagian Penutup">
-                @foreach ($kertas['jabatan'] as $baris)
-                    <p class="jabatan">{{ $baris }}</p>
-                @endforeach
-            </div>
         </div>
     </div>
 </div>

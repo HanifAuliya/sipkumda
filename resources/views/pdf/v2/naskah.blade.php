@@ -56,9 +56,10 @@
         /* Tanda tangan dan kotak paraf selalu sehalaman. */
         .akhir { page-break-inside: avoid; }
         .paraf td.kosong { width: 1.8cm; }
-        /* Lampiran di halaman baru; kepalanya sejajar dengan blok tanda tangan. */
-        .kepala-lampiran { page-break-before: always; margin-left: {{ $kiriTtd }}cm; margin-bottom: 18pt; }
-        .kepala-lampiran p { margin: 0; }
+        /* Lampiran, dan pergantian halaman di dalamnya. */
+        .halaman-baru { page-break-before: always; height: 0; }
+        .lampiran-berkas { page-break-before: always; text-align: center; }
+        .lampiran-berkas p { margin: 0; }
         .paraf .judul-paraf { text-align: center; }
         /* Lampiran dari editor: tabel bergaris seperti di layar, gaya per sel dari editor tetap berlaku. */
         .lampiran-html p { margin: 0 0 4pt; white-space: pre-wrap; }
@@ -122,25 +123,15 @@
                 @endforeach
             </table>
         @elseif ($b['tipe'] === 'lampiran')
-            <div class="kepala-lampiran">
-                @foreach ($b['kepala'] as $baris)
-                    <p>{{ $baris }}</p>
-                @endforeach
-            </div>
+            <div class="halaman-baru"></div>
         @elseif ($b['tipe'] === 'html')
             {{-- Lampiran dari editor; HTML-nya sudah dibersihkan saat disimpan (HtmlLampiran). --}}
             <div class="lampiran-html">{!! $b['html'] !!}</div>
         @elseif ($b['tipe'] === 'berkas')
             {{-- PDF lampiran digabung di belakang naskah saat diunduh lewat "Naskah + Lampiran PDF". --}}
-            <div class="kepala-lampiran" style="margin-left: 0; text-align: center">
+            <div class="lampiran-berkas">
                 <p><strong>{{ $b['label'] }}</strong></p>
                 <p>Terlampir dalam berkas PDF tersendiri{{ $b['berkas'] ? ': ' . $b['berkas']->nama_asli : '' }}.</p>
-            </div>
-        @elseif ($b['tipe'] === 'ttd')
-            <div class="penutup ditetapkan">
-                @foreach ($b['baris'] as $baris)
-                    <p class="jabatan">{{ $baris }}</p>
-                @endforeach
             </div>
         @elseif ($b['tipe'] === 'penutup')
             <div class="akhir">

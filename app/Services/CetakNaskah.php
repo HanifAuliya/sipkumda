@@ -29,6 +29,7 @@ use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
+use PhpOffice\PhpWord\SimpleType\LineSpacingRule;
 
 /**
  * Menghasilkan naskah (Word dan PDF) dan matriks (PDF) dari baris matriks.
@@ -77,10 +78,13 @@ class CetakNaskah
         return $this->tulisWord("Template {$jenis}", TataLetakNaskah::susun(new Naskah(['jenis' => $jenis]), self::barisContoh($jenis)), $format ?? FormatDokumen::naskah($jenis));
     }
 
-    /** Baris kerangka naskah berisi titik-titik, untuk template dan contoh di menu Format Dokumen. */
+    /**
+     * Baris kerangka naskah berisi titik-titik, untuk template dan contoh di menu Format Dokumen. Lampiran tidak ikut:
+     * isinya bebas dan ditulis Perangkat Daerah di lembarnya sendiri.
+     */
     private static function barisContoh(string $jenis): Collection
     {
-        return collect(TemplateNaskah::kerangka($jenis, '...'))->map(function (array $item, int $i) {
+        return collect(TemplateNaskah::kerangka($jenis, '...'))->reject(fn (array $item) => $item['bagian'] === 'lampiran')->map(function (array $item, int $i) {
             $contoh = match (true) {
                 filled($item['teks']) => $item['teks'],
                 str_starts_with((string) $item['label'], 'Pasal') => "(1) ...\n(2) ...",
@@ -131,8 +135,7 @@ class CetakNaskah
                 'daftar' => $this->wordDaftar($halaman, $blok),
                 'diktum' => $this->wordDiktum($halaman, $blok),
                 'penutup' => $this->wordPenutup($halaman, $blok),
-                'lampiran' => $this->wordKepalaLampiran($halaman, $blok),
-                'ttd' => $this->wordTtdLampiran($halaman, $blok),
+                'lampiran' => $this->wordHalamanBaru($halaman),
                 'html' => $this->wordHtmlLampiran($halaman, $blok),
                 'berkas' => $this->wordBerkasLampiran($halaman, $blok),
                 default => $this->wordTeks($halaman, $blok),
@@ -516,21 +519,10 @@ class CetakNaskah
         }
     }
 
-    /** Lampiran mulai di halaman baru; kepalanya sejajar dengan blok tanda tangan penutup. */
-    private function wordKepalaLampiran(Section $halaman, array $blok): void
+    /** Pergantian halaman: paragraf setinggi 1 pt, supaya isi di bawahnya mulai tepat di atas halaman. */
+    private function wordHalamanBaru(Section $halaman): void
     {
-        $kiri = min($this->twip($this->f['penutup']['kiri']), $this->lebarIsi - 2000);
-
-        foreach ($blok['kepala'] as $i => $baris) {
-            $halaman->addText($baris, null, [
-                'indentation' => ['left' => $kiri],
-                'pageBreakBefore' => $i === 0,
-                'keepNext' => true,
-                'spaceAfter' => 0,
-            ]);
-        }
-
-        $halaman->addTextBreak(1, null, ['spaceAfter' => 0]);
+        $halaman->addText('', ['size' => 1], ['pageBreakBefore' => true, 'spaceAfter' => 0, 'spacing' => 20, 'spacingLineRule' => LineSpacingRule::EXACT]);
     }
 
     /**
@@ -542,9 +534,11 @@ class CetakNaskah
         $akar = HtmlLampiran::dom($blok['html'])->getElementById('akar');
 
         foreach ($akar->childNodes as $node) {
-            $node instanceof \DOMElement && $node->tagName === 'table'
-                ? $this->wordTabelLampiran($halaman, $node)
-                : $this->wordIsiHtml($halaman, $node->ownerDocument->saveXML($node));
+            match (true) {
+                $node instanceof \DOMElement && $node->tagName === 'table' => $this->wordTabelLampiran($halaman, $node),
+                $node instanceof \DOMElement && $node->getAttribute('class') === HtmlLampiran::HALAMAN_BARU => $this->wordHalamanBaru($halaman),
+                default => $this->wordIsiHtml($halaman, $node->ownerDocument->saveXML($node)),
+            };
         }
     }
 
@@ -649,14 +643,6 @@ class CetakNaskah
     {
         $halaman->addText($blok['label'], ['bold' => true], ['alignment' => Jc::CENTER, 'pageBreakBefore' => true, 'spaceAfter' => 120]);
         $halaman->addText('Terlampir dalam berkas PDF tersendiri' . ($blok['berkas'] ? ': ' . $blok['berkas']->nama_asli : '') . '.', null, ['alignment' => Jc::CENTER]);
-    }
-
-    /** Tanda tangan penutup lampiran: jabatan dan nama, tanpa tempat dan tanggal. */
-    private function wordTtdLampiran(Section $halaman, array $blok): void
-    {
-        $halaman->addTextBreak(1);
-        $kiri = min($this->twip($this->f['penutup']['kiri']), $this->lebarIsi - 2000);
-        $this->wordBlokJabatan($halaman, $blok['baris'], $kiri, min(self::LEBAR_DITETAPKAN, $this->lebarIsi - $kiri));
     }
 
     /** Tempat dan tanggal rata kiri blok; jabatan dan nama rata tengah terhadap baris jabatan terpanjang. */
@@ -909,7 +895,7 @@ class CetakNaskah
 
         $blok = self::gayaKonsiderans($susunan, $f);
 
-        $buat = function (bool $sisihkanParaf) use ($f, $blok, $paraf) {
+        $buat = function (array $blok, bool $sisihkanParaf) use ($f, $paraf) {
             $pdf = Pdf::loadView('pdf.v2.naskah', [
                 'f' => $f,
                 'blok' => $blok,
@@ -928,10 +914,15 @@ class CetakNaskah
         // Kotak paraf selalu ada di bawah tanda tangan. Halaman pertama juga diberi kotak bila naskahnya
         // lebih dari satu halaman: dirender ulang dengan ruang bawah halaman 1 disisihkan (@page :first),
         // supaya naskah satu halaman tidak terdorong menjadi dua oleh ruang yang tidak dipakai.
-        $pdf = $buat(false);
+        // Lampiran tidak dihitung: ia lembar tersendiri di belakang naskah dan tidak mengubah letak isinya.
+        $naskahSaja = array_slice($blok, 0, array_find_key($blok, fn (array $b) => in_array($b['tipe'], ['lampiran', 'berkas'], true)) ?? count($blok));
+        $pdf = $buat($naskahSaja, false);
+        $sisihkan = $paraf && $pdf->getDomPDF()->getCanvas()->get_page_count() > 1;
 
-        if ($paraf && $pdf->getDomPDF()->getCanvas()->get_page_count() > 1) {
-            $pdf = $buat(true);
+        if ($sisihkan || count($naskahSaja) < count($blok)) {
+            $pdf = $buat($blok, $sisihkan);
+        }
+        if ($sisihkan) {
             $this->parafHalamanPertama($pdf->getDomPDF(), $paraf, $f);
         }
 
@@ -1000,7 +991,7 @@ class CetakNaskah
      */
     public function pdfMatriks(Naskah $naskah): string
     {
-        // Lampiran bukan bagian matriks; ia hanya ada di naskahnya.
+        // Lampiran diperiksa di layar Matriks, tetapi bukan isi matriks; ia hanya dicetak di belakang naskah.
         $baris = $naskah->baris()->where('bagian', '!=', 'lampiran')->get();
         $penanda = TemplateNaskah::penanda($naskah, $baris);
         $nomorMateri = 0;

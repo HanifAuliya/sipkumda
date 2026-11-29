@@ -25,6 +25,8 @@ class PembacaLampiranWord
 
     private const TWIP_PER_PX = 15;
 
+    private const HALAMAN_BARU = '<hr style="page-break-before:always">';
+
     private DOMXPath $xpath;
     private ?DOMXPath $gayaXpath = null;
     private ?PenomoranWord $penomoran = null;
@@ -122,6 +124,19 @@ class PembacaLampiranWord
 
             $isi = $this->isiParagraf($node, $diTabel);
             $kosong = trim(strip_tags($isi), " \t\n\u{00A0}") === '';
+            [$putusAwal, $putusAkhir] = $diTabel ? [false, false] : $this->pergantian($node);
+            if ($putusAwal || $putusAkhir) {
+                $tutup();
+            }
+            if ($putusAwal) {
+                $html .= self::HALAMAN_BARU;
+            }
+            // Paragraf yang hanya memuat pergantian halaman.
+            if ($kosong && ($putusAwal || $putusAkhir)) {
+                $html .= $putusAkhir ? self::HALAMAN_BARU : '';
+
+                continue;
+            }
             // Paragraf kosong tidak memakai nomor, walaupun gayanya bernomor.
             $nomor = $kosong ? null : $this->penomoran?->nomor($node, $this->xpath);
 
@@ -143,18 +158,46 @@ class PembacaLampiranWord
                     $html .= $this->bukaDaftar($tag, $nomor) . '<li>';
                 }
                 $html .= '<p' . $this->gayaParagraf($node, $diTabel, null, true) . ">{$isi}</p>";
+                if ($putusAkhir) {
+                    $tutup();
+                    $html .= self::HALAMAN_BARU;
+                }
 
                 continue;
             }
 
             $tutup();
             $awalan = $nomor ? e($nomor['teks']) . ' ' : '';
-            $html .= '<p' . $this->gayaParagraf($node, $diTabel, $nomor, false) . ">{$awalan}{$isi}</p>";
+            $html .= '<p' . $this->gayaParagraf($node, $diTabel, $nomor, false) . ">{$awalan}{$isi}</p>" . ($putusAkhir ? self::HALAMAN_BARU : '');
         }
 
         $tutup();
 
         return $html;
+    }
+
+    /**
+     * Pergantian halaman di paragraf Word: [sebelum, sesudah]. Yang di tengah kalimat dianggap sesudah paragrafnya.
+     *
+     * @return array{0: bool, 1: bool}
+     */
+    private function pergantian(DOMElement $p): array
+    {
+        $sebelum = $this->xpath->query('./w:pPr/w:pageBreakBefore[not(@w:val) or not(contains("|0|false|off|", concat("|", @w:val, "|")))]', $p)->length > 0;
+        // Akhir seksi mengganti halaman, kecuali seksi yang menyambung.
+        $sesudah = $this->xpath->query('./w:pPr/w:sectPr[not(w:type/@w:val="continuous")]', $p)->length > 0;
+
+        $adaTeks = false;
+        foreach ($this->xpath->query('.//w:t | .//w:br[@w:type="page"]', $p) as $node) {
+            if ($node->localName === 'br') {
+                $adaTeks ? $sesudah = true : $sebelum = true;
+
+                break;
+            }
+            $adaTeks = $adaTeks || trim($node->textContent) !== '';
+        }
+
+        return [$sebelum, $sesudah];
     }
 
     private function bukaDaftar(string $tag, array $nomor): string

@@ -370,7 +370,7 @@
                 @error('keterangan')
                     <p class="mt-1 text-sm font-medium text-rose-600 dark:text-rose-300">{{ $message }}</p>
                 @enderror
-                <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Tercetak di kolom Keterangan pada matriks. Status baris tidak berubah.</p>
+                <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ $baris->bagian === 'lampiran' ? 'Terlihat di layar ini saja, tidak ikut dicetak.' : 'Tercetak di kolom Keterangan pada matriks.' }} Status baris tidak berubah.</p>
                 <div class="mt-3 flex flex-wrap justify-end gap-2">
                     <x-ui.button size="rapat" variant="outline" x-on:click="batalCatat()">Batal</x-ui.button>
                     <x-ui.button size="rapat" icon="check2" x-on:click="simpanCatat()">Simpan Keterangan</x-ui.button>
@@ -418,7 +418,7 @@
             <div @class(['mt-4 flex flex-wrap items-center justify-between gap-2', $bilahBawah => $kertas]) x-show="!ubah && !minta && !catat">
                 <div class="flex flex-wrap gap-2">
                     @if ($bisaKeterangan)
-                        <x-ui.button size="rapat" variant="ghost" icon="chat-left-text" title="Catatan di kolom Keterangan matriks" x-on:click="bukaCatat()">{{ filled($baris->keterangan) ? 'Ubah Keterangan' : 'Tambah Keterangan' }}</x-ui.button>
+                        <x-ui.button size="rapat" variant="ghost" icon="chat-left-text" x-on:click="bukaCatat()">{{ filled($baris->keterangan) ? 'Ubah Keterangan' : 'Tambah Keterangan' }}</x-ui.button>
                     @endif
                     @if ($mode === A::MODE_TELITI && $bisaDitambah && ! $kertas)
                         <x-ui.button size="rapat" variant="ghost" icon="plus-lg" wire:click="tambah">{{ $baris->bagian === 'lampiran' ? 'Sisipkan Lampiran' : 'Sisipkan Baris' }}</x-ui.button>

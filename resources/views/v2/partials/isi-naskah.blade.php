@@ -107,13 +107,8 @@
                     @endforeach
                 </table>
             @elseif ($b['tipe'] === 'lampiran')
-                {{-- Lampiran dimulai di halaman baru; kepalanya sejajar dengan blok tanda tangan. --}}
+                {{-- Lampiran dimulai di halaman baru sesudah isi naskah. --}}
                 <div class="halaman-baru" role="separator" aria-label="Halaman lampiran"></div>
-                <div class="kepala-lampiran">
-                    @foreach ($b['kepala'] as $baris)
-                        <p>{{ $baris }}</p>
-                    @endforeach
-                </div>
             @elseif ($b['tipe'] === 'html')
                 {{-- Lampiran dari editor; HTML-nya sudah dibersihkan saat disimpan (HtmlLampiran). --}}
                 <div class="lampiran-html group relative" data-baris="{{ $b['id'] ?? '' }}">
@@ -137,12 +132,6 @@
                     @if ($perluTombol($b['id'] ?? null))
                         @include('v2.partials.tombol-baris', ['id' => $b['id'], 'diubah' => $b['diubah'] ?? false])
                     @endif
-                </div>
-            @elseif ($b['tipe'] === 'ttd')
-                <div class="penutup ditetapkan">
-                    @foreach ($b['baris'] as $baris)
-                        <p class="jabatan">{{ $baris }}</p>
-                    @endforeach
                 </div>
             @elseif ($b['tipe'] === 'penutup')
                 <div class="akhir group relative" data-baris="{{ $b['id'] ?? '' }}">

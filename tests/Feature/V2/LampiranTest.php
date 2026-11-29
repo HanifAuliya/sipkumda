@@ -78,7 +78,7 @@ it('lampiran baru memakai editor; isinya tersimpan bersih dan tampil di pratinja
 
     $blok = collect(TataLetakNaskah::susun($n, $n->baris()->get()));
     expect($blok->firstWhere('tipe', 'html')['html'])->toContain('Budi, S.H.')
-        ->and($blok->pluck('tipe')->all())->toContain('lampiran', 'html', 'ttd');
+        ->and($blok->pluck('tipe')->all())->toContain('lampiran', 'html')->not->toContain('ttd');
 
     $html = view('v2.partials.isi-naskah', ['blok' => $blok->all(), 'jenis' => $n->jenis])->render();
     expect($html)->toContain('class="lampiran-html', '<td style="text-align:right">Budi, S.H.</td>');
@@ -210,42 +210,34 @@ it('keluaran editor Tiptap: sel berparagraf, lebar kolom, dan tabel tanpa garis 
         ->and(substr_count($xml, '<w:tcBorders>'))->toBe(7); // 8 sel termasuk lanjutan gabungan, satu tanpa garis
 });
 
-it('halaman lampiran: satu lampiran per halaman di kertas, dengan tab dan Tambah Lampiran', function () {
+it('lampiran ada di layar Matriks sebagai bagian terakhir: lembar kosong, semua lampiran dalam satu bagian', function () {
     $n = drafBerlampiran($this->pd);
     $pertama = $n->baris()->where('bagian', 'lampiran')->first();
     $this->alur->susun($pertama, $this->pd, null, '<p>DAFTAR PERTAMA</p>');
 
     $layar = Livewire::actingAs($this->pd)->test(LayarKerja::class, ['naskah' => $n, 'blok' => 'lampiran'])
-        ->assertSet('lampiran', $pertama->id)
-        ->assertSee('Tambah Lampiran')
+        ->assertSet('tab', 'kerja')
+        ->assertViewHas('daftarBlok', fn ($blok) => $blok->last()['bagian'] === 'lampiran')
+        ->assertSee(['Lembar bebas seperti Word', 'Tambah Lampiran'])
         ->assertSeeHtml('id="baris-' . $pertama->id . '"')
         ->call('tambahLampiran')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSet('blok', 'lampiran');
 
     $kedua = $n->baris()->where('bagian', 'lampiran')->get()->last();
     expect($kedua->id)->not->toBe($pertama->id)->and($kedua->format)->toBe(B::FORMAT_HTML);
+    $layar->assertViewHas('daftarBaris', fn ($baris) => $baris->pluck('id')->all() === [$pertama->id, $kedua->id])->assertSeeHtml('id="baris-' . $kedua->id . '"');
 
-    // Lampiran baru langsung dibuka; yang lain tidak ikut dimuat.
-    $layar->assertSet('lampiran', $kedua->id)
-        ->assertSeeHtml('id="baris-' . $kedua->id . '"')
-        ->assertDontSeeHtml('id="baris-' . $pertama->id . '"')
-        ->assertSee('kosong');
+    // Menuju lampiran dari perbandingan atau daftar galat tetap di layar Matriks.
+    $layar->call('pilihBlok', 'judul')->call('bukaBaris', $kedua->id)->assertSet('tab', 'kerja')->assertSet('blok', 'lampiran');
 
-    $this->alur->susun($kedua, $this->pd, null, '<p>DAFTAR KEDUA</p>');
-    $layar->call('pilihLampiran', $pertama->id)->assertSee(['Lampiran I', 'Lampiran II'])->assertSeeHtml('id="baris-' . $pertama->id . '"');
-
-    // Menuju baris dari perbandingan atau daftar galat membuka lampirannya; id yang tidak dikenal kembali ke yang pertama.
-    $layar->call('pilihBlok', 'judul')->assertSet('tab', 'kerja')
-        ->call('bukaBaris', $kedua->id)->assertSet('tab', 'naskah')->assertSet('tampilNaskah', 'lampiran')->assertSet('lampiran', $kedua->id)
-        ->call('pilihLampiran', 999999)->assertSet('lampiran', $pertama->id);
-
-    // Kertasnya memuat kepala dan tanda tangan otomatis, sama dengan cetakan.
+    // Kertasnya kosong: tidak ada kepala maupun tanda tangan otomatis.
     Livewire::actingAs($this->pd)->test(BarisKerja::class, ['baris' => $kedua->fresh(), 'naskah' => $n])
-        ->assertSee(['LAMPIRAN II', 'TIM PENYUSUN', 'BUPATI HULU SUNGAI TENGAH,'])
+        ->assertDontSee(['TIM PENYUSUN', 'BUPATI HULU SUNGAI TENGAH'])
         ->assertSeeHtml(['class="kertas-naskah kertas-lampiran', '--k-tinggi: 33cm', 'data-wadah', 'aria-label="Hapus lampiran ini"']);
 });
 
-it('lampiran hanya ada di tab Naskah: tidak di Matriks dan tidak di Matriks PDF, tetapi tetap wajib diperiksa', function () {
+it('lampiran diperiksa di layar Matriks, tidak masuk Matriks PDF, dan dicetak di halaman baru sesudah isi naskah', function () {
     $n = drafBerlampiran($this->pd);
     $lampiran = $n->baris()->where('bagian', 'lampiran')->first();
     $this->alur->susun($lampiran, $this->pd, null, '<p>PENANDALAMPIRAN</p>');
@@ -253,29 +245,36 @@ it('lampiran hanya ada di tab Naskah: tidak di Matriks dan tidak di Matriks PDF,
     $this->alur->jalankan($n, $this->admin, 'setujui_berkas');
     $n = $this->alur->jalankan($n, $this->verifikator, 'tugaskan_peneliti', null, $this->peneliti->id);
 
-    $pdf = tempnam(sys_get_temp_dir(), 'pdf');
-    file_put_contents($pdf, app(CetakNaskah::class)->pdfMatriks($n));
-    expect((new Smalot\PdfParser\Parser())->parseFile($pdf)->getText())->not->toContain('PENANDALAMPIRAN');
-    unlink($pdf);
+    $halaman = function (string $isi) {
+        $pdf = tempnam(sys_get_temp_dir(), 'pdf');
+        file_put_contents($pdf, $isi);
+        $hasil = array_map(fn ($h) => trim($h->getText()), (new Smalot\PdfParser\Parser())->parseFile($pdf)->getPages());
+        unlink($pdf);
 
-    $layar = Livewire::actingAs($this->peneliti)->test(LayarKerja::class, ['naskah' => $n])
-        ->assertViewHas('daftarBlok', fn ($blok) => ! $blok->contains('bagian', 'lampiran'))
-        ->assertSee('Di tab Naskah')
-        ->assertDontSee('PENANDALAMPIRAN');
+        return $hasil;
+    };
+    $cetak = app(CetakNaskah::class);
+    $n->baris()->where('bagian', 'lampiran')->update(['rumusan_awal' => null]);
+    $tanpa = $halaman($cetak->pdfNaskah($n));
+    $n->baris()->where('bagian', 'lampiran')->update(['rumusan_awal' => '<p>PENANDALAMPIRAN</p>']);
+    $naskah = $halaman($cetak->pdfNaskah($n));
+    expect(implode(' ', $halaman($cetak->pdfMatriks($n))))->not->toContain('PENANDALAMPIRAN')
+        // Halaman lampiran hanya memuat yang ditulis Perangkat Daerah.
+        ->and(end($naskah))->toBe('PENANDALAMPIRAN')
+        ->and(array_slice($naskah, 0, -1))->toBe($tanpa);
 
-    // Tautan lama ke bagian Lampiran tetap sampai.
-    Livewire::actingAs($this->peneliti)->test(LayarKerja::class, ['naskah' => $n, 'blok' => 'lampiran'])
-        ->assertSet('tab', 'naskah')->assertSee('PENANDALAMPIRAN');
+    // Tab Naskah hanya menampilkan hasilnya, tanpa tab lampiran.
+    Livewire::actingAs($this->peneliti)->test(LayarKerja::class, ['naskah' => $n])
+        ->assertViewHas('daftarBlok', fn ($blok) => $blok->last()['bagian'] === 'lampiran')
+        ->call('pilihBlok', 'lampiran')->assertSee(['PENANDALAMPIRAN', 'Di luar isi matriks', 'Minta PD Perbaiki'])
+        ->set('tab', 'naskah')->assertSee('PENANDALAMPIRAN')->assertDontSee('Minta PD Perbaiki');
 
-    // Baris matriks selesai: yang tersisa lampirannya, dan disebut tempatnya.
     $n->baris()->where('bagian', '!=', 'lampiran')->get()->each(fn (B $b) => $this->alur->tetapkan($b, $this->peneliti));
     $hambatan = fn () => collect($this->alur->aksiTersedia($n->fresh(), $this->peneliti))->pluck('hambatan')->filter()->first();
-    expect($hambatan())->toBe('1 lampiran (tab Naskah) belum diperiksa.');
-    $layar->call('$refresh')->assertSee('Buka Lampiran');
+    expect($hambatan())->toBe('1 lampiran belum diperiksa.');
 
     $this->alur->tetapkan($lampiran->fresh(), $this->peneliti);
     expect($hambatan())->toBeNull();
-    $layar->call('$refresh')->assertDontSee('Buka Lampiran');
 });
 
 it('Peneliti memeriksa lampiran di kertas: versi terbaru, rumusan awal, dan perubahannya', function () {
@@ -370,7 +369,7 @@ function wordLampiran(array $awal = []): UploadedFile
     return UploadedFile::fake()->createWithContent('lampiran.docx', file_get_contents($berkas));
 }
 
-it('isi file Word masuk ke editor lampiran tanpa kepala dan tanda tangan, lengkap dengan tabelnya', function () {
+it('isi file Word masuk ke editor lampiran apa adanya, lengkap dengan kepala, tabel, dan tanda tangannya', function () {
     $n = drafBerlampiran($this->pd);
     $lampiran = $n->baris()->where('bagian', 'lampiran')->first();
 
@@ -380,9 +379,11 @@ it('isi file Word masuk ke editor lampiran tanpa kepala dan tanda tangan, lengka
         ->assertHasNoErrors();
     $html = $komponen->effects['returns'][0]['html'];
 
-    expect($html)->toStartWith('<p style="text-align:center"><span style="font-size:14pt"><strong>SUSUNAN &lt;TIM&gt;</strong></span></p><ol><li><p>angka satu</p></li><li><p>angka dua</p></li></ol><table')
+    expect($html)->toStartWith('<p>LAMPIRAN</p><p>KEPUTUSAN BUPATI HULU SUNGAI TENGAH</p>')
+        ->toContain('<p>PENYUSUN</p><p style="text-align:center"><span style="font-size:14pt"><strong>SUSUNAN &lt;TIM&gt;</strong></span></p><ol><li><p>angka satu</p></li><li><p>angka dua</p></li></ol><table')
         ->toContain('<tr style="height:42.5pt"><th colwidth="50" style="background-color:#d9d9d9;vertical-align:middle">', 'rowspan="2"', 'colspan="2" colwidth="200,100"', '<em>Budi</em>', 'border-bottom:3pt solid')
-        ->not->toContain('LAMPIRAN', 'PENYUSUN', 'BUPATI', 'SAMSUL')
+        ->toContain('<p>BUPATI HULU SUNGAI TENGAH,</p>')
+        ->toEndWith('<p>SAMSUL RIZAL</p>')
         // Belum tersimpan sampai pengguna menyimpannya dari editor.
         ->and($lampiran->fresh()->rumusan_awal)->toBeNull();
 
@@ -401,7 +402,7 @@ it('hasil baca PDF dibersihkan, dan lampiran PDF bisa diubah menjadi isi editor'
     $uji = fn () => Livewire::actingAs($this->pd)->test(BarisKerja::class, ['baris' => $lampiran->fresh(), 'naskah' => $n]);
 
     $hasil = $uji()->call('rapikanLampiran', '<p style="margin-left:227pt">LAMPIRAN I</p><p style="margin-left:227pt">KEPUTUSAN BUPATI HULU SUNGAI TENGAH NOMOR 1 TAHUN 2026 TENTANG TIM PENYUSUN</p><p>isi<script>x</script></p>')->effects['returns'][0];
-    expect($hasil['html'])->toBe('<p>isi</p>')->and($hasil['catatan'])->toContain('Cocokkan');
+    expect($hasil['html'])->toBe('<p style="margin-left:227pt">LAMPIRAN I</p><p style="margin-left:227pt">KEPUTUSAN BUPATI HULU SUNGAI TENGAH NOMOR 1 TAHUN 2026 TENTANG TIM PENYUSUN</p><p>isi</p>')->and($hasil['catatan'])->toContain('Cocokkan');
 
     $this->alur->aturFormatLampiran($lampiran, $this->pd, B::FORMAT_BERKAS);
     $uji()->set('pdfLampiran', pdfPalsu())->call('unggahLampiran')->assertSee('Ubah jadi bisa diedit');
@@ -409,14 +410,39 @@ it('hasil baca PDF dibersihkan, dan lampiran PDF bisa diubah menjadi isi editor'
     expect($lampiran->fresh()->format)->toBe(B::FORMAT_HTML)->and($lampiran->fresh()->rumusan_awal)->toBe('<p>dari PDF</p>');
 });
 
-it('kepala lampiran yang judulnya berbeda dari judul naskah tetap dikenali dari letaknya', function () {
-    $kepala = fn (string $judul) => '<p style="text-indent:200pt">LAMPIRAN</p><p style="text-indent:200pt">KEPUTUSAN BUPATI HULU SUNGAI TENGAH</p><p>NOMOR 1 TAHUN 2026</p><p>TENTANG</p><p style="text-indent:200pt">' . $judul . '</p><p></p><p>isi</p>';
+it('pergantian halaman di lampiran tersimpan dan ikut tercetak; yang di ujung atau di dalam tabel diabaikan', function () {
+    $putus = '<hr style="page-break-before:always">';
+    $html = "{$putus}<p style=\"page-break-before:always\">LAMPIRAN I</p><hr><hr style=\"break-before: page;\"><p>LAMPIRAN II</p><table><tbody><tr><td>{$putus}<p>sel</p></td></tr></tbody></table>{$putus}<p></p>";
+    $bersih = HtmlLampiran::bersihkan($html);
 
-    expect(HtmlLampiran::tanpaKepalaTtd($kepala('TIM LAIN'), 'Tim Penyusun'))->toBe('<p>isi</p>')
-        ->and(HtmlLampiran::tanpaKepalaTtd($kepala('TIM PENYUSUN'), 'Tim Penyusun'))->toBe('<p>isi</p>')
-        ->and(HtmlLampiran::tanpaKepalaTtd('<p>LAMPIRAN II</p><p>isi</p>', 'x'))->toBe('<p>isi</p>')
-        // Bukan kepala dan bukan tanda tangan: dibiarkan.
-        ->and(HtmlLampiran::tanpaKepalaTtd('<p>Daftar lampiran permohonan</p><p>isi</p>', 'x'))->toBe('<p>Daftar lampiran permohonan</p><p>isi</p>');
+    expect($bersih)->toBe("<p>LAMPIRAN I</p><hr>{$putus}<p>LAMPIRAN II</p><table><tbody><tr><td>{$putus}<p>sel</p></td></tr></tbody></table>")
+        ->and(HtmlLampiran::bersihkan($bersih))->toBe($bersih)
+        ->and(HtmlLampiran::bersihkan("<p></p>{$putus}<p></p>"))->toBeNull()
+        ->and(HtmlLampiran::untukTampil($bersih))->toBe('<p>LAMPIRAN I</p><hr><div class="halaman-baru"></div><p>LAMPIRAN II</p><table><tbody><tr><td><p>sel</p></td></tr></tbody></table>');
+
+    $n = drafBerlampiran($this->pd);
+    $n->baris()->where('bagian', 'lampiran')->update(['rumusan_awal' => $bersih]);
+
+    $pdf = tempnam(sys_get_temp_dir(), 'pdf');
+    file_put_contents($pdf, app(CetakNaskah::class)->pdfNaskah($n));
+    $halaman = array_map(fn ($h) => $h->getText(), (new Smalot\PdfParser\Parser())->parseFile($pdf)->getPages());
+    unlink($pdf);
+    expect(array_pop($halaman))->toContain('LAMPIRAN II', 'sel')->not->toContain('LAMPIRAN I ')
+        ->and(array_pop($halaman))->toContain('LAMPIRAN I')->not->toContain('LAMPIRAN II', 'BUPATI')
+        ->and(array_pop($halaman))->toContain('BUPATI HULU SUNGAI TENGAH');
+
+    $berkas = app(CetakNaskah::class)->wordNaskah($n);
+    $zip = new ZipArchive();
+    $zip->open($berkas);
+    $xml = $zip->getFromName('word/document.xml');
+    $zip->close();
+
+    expect(substr_count($xml, '<w:pageBreakBefore'))->toBe(2);
+
+    // Dibaca lagi dari Word: pergantian halamannya tetap, yang di awal tidak menjadi halaman kosong.
+    $baca = (new App\Services\PembacaLampiranWord())->baca($berkas, 627);
+    @unlink($berkas);
+    expect($baca)->toContain("{$putus}<p>LAMPIRAN II</p>");
 });
 
 it('ketikan selama menyimpan tidak tertimpa: isi dari server tidak ada di x-data', function () {

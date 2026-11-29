@@ -1,10 +1,10 @@
 /**
  * Editor lampiran seperti Word (Tiptap, lisensi MIT). Dimuat hanya saat ada lampiran yang disunting.
  * Isinya HTML; server membersihkannya lagi (App\Support\HtmlLampiran), jadi fitur di sini hanya yang ikut
- * tersimpan: rata, tebal/miring/garis bawah/coret, ukuran huruf, jorok, daftar, dan tabel (./tabel: gabung dan bagi
- * sel, lebar kolom, tinggi baris, garis per sisi, arsiran, letak).
+ * tersimpan: rata, tebal/miring/garis bawah/coret, ukuran huruf, jorok, daftar, pergantian halaman, dan tabel (./tabel:
+ * gabung dan bagi sel, lebar kolom, tinggi baris, garis per sisi, arsiran, letak).
  */
-import { Editor, Extension, createDocument } from '@tiptap/core';
+import { Editor, Extension, Node, createDocument, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { OrderedList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -86,6 +86,63 @@ const Jorok = Extension.create({
             Tab: () => this.editor.commands.tambahJorok() || true,
             'Shift-Tab': () => this.editor.commands.kurangiJorok() || true,
         };
+    },
+});
+
+/** Pergantian halaman (Ctrl+Enter), tersimpan sebagai <hr style="page-break-before:always">. Tingginya diatur ruang-halaman.js. */
+const HalamanBaru = Node.create({
+    name: 'halamanBaru',
+    group: 'block',
+    atom: true,
+    priority: 1000, // Ctrl+Enter bawaan (baris baru) kalah, dan <hr> ini tidak terbaca sebagai garis mendatar.
+
+    parseHTML() {
+        return [{ tag: 'hr', getAttrs: (el) => (/always|page/.test(el.style.pageBreakBefore || el.style.breakBefore) ? null : false) }];
+    },
+
+    renderHTML({ HTMLAttributes }) {
+        return ['hr', mergeAttributes(HTMLAttributes, { style: 'page-break-before: always' })];
+    },
+
+    addNodeView() {
+        return () => {
+            const dom = document.createElement('div');
+            dom.className = 'halaman-baru';
+
+            return { dom, ignoreMutation: () => true };
+        };
+    },
+
+    addCommands() {
+        return {
+            halamanBaru: () => ({ state, tr, dispatch }) => {
+                if (!dispatch) return true;
+                if (!tr.selection.empty && tr.selection instanceof TextSelection) tr.deleteSelection();
+
+                const { $from } = tr.selection;
+                let pos;
+                if ($from.depth === 0) {
+                    pos = $from.pos;
+                } else if ($from.depth === 1 && $from.parent.isTextblock && $from.parentOffset > 0) {
+                    tr.split($from.pos);
+                    pos = $from.pos + 1;
+                } else {
+                    // Di dalam tabel atau daftar halaman tidak bisa diputus: ditaruh sesudahnya.
+                    pos = $from.depth === 1 && $from.parent.isTextblock ? $from.before(1) : $from.after(1);
+                }
+
+                tr.insert(pos, this.type.create());
+                const sesudah = pos + 1;
+                if (!tr.doc.resolve(sesudah).nodeAfter?.isTextblock) tr.insert(sesudah, state.schema.nodes.paragraph.create());
+                tr.setSelection(TextSelection.create(tr.doc, sesudah + 1)).scrollIntoView();
+
+                return true;
+            },
+        };
+    },
+
+    addKeyboardShortcuts() {
+        return { 'Mod-Enter': () => this.editor.commands.halamanBaru() };
     },
 });
 
@@ -364,7 +421,7 @@ export function buatEditorLampiran(elemen, isi, { saatUbah, saatStatus, label, l
         parseOptions: { preserveWhitespace: true },
         extensions: [
             StarterKit.configure({ blockquote: false, code: false, codeBlock: false, link: false, orderedList: false, heading: { levels: [2, 3] } }),
-            DaftarBernomor,
+            DaftarBernomor, HalamanBaru,
             TextAlign.configure({ types: ['heading', 'paragraph'] }),
             TextStyle, FontSize, Subscript, Superscript, Jorok,
             Tabel.configure({ resizable: false, cellMinWidth: tabel.KOLOM_MIN, ...(lebar && { lebarKertas: lebar }) }),
