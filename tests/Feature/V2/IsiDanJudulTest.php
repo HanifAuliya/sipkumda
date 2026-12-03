@@ -223,3 +223,49 @@ it('perbaikan PD harus diterima Peneliti sebelum naskah diteruskan', function ()
         ->and($pasal->fresh()->teksAkhir())->toContain('Provinsi Kalimantan Selatan')
         ->and($this->alur->jalankan($n->fresh(), $this->peneliti, 'teruskan_ke_verifikator')->tahap->value)->toBe('validasi_rancangan');
 });
+
+it('nomor judul dari file Word tidak dipakai: judul memakai nomor kosong template, juga saat Ubah Judul', function () {
+    // Nomor rusak hasil konversi PDF ke Word, seperti yang pernah terbaca.
+    $rusak = "KEPUTUSAN BUPATI HULU SUNGAI TENGAH NOMOR 400/'L,\u{FFFD}\"3 /911/TAHUN 2025\nTENTANG\nLAMA";
+    $baris = TemplateNaskah::selaraskanJudul([['bagian' => 'judul', 'label' => null, 'teks' => $rusak]], 'Keputusan Bupati', 'Tim Penyusun');
+    expect($baris[0]['teks'])->toBe("KEPUTUSAN BUPATI HULU SUNGAI TENGAH\nNOMOR .../.../.../TAHUN ...\nTENTANG\nTIM PENYUSUN");
+
+    // Naskah yang sudah terlanjur memuatnya dirapikan lewat Ubah Judul.
+    $n = drafLengkap($this);
+    $n->baris()->where('bagian', 'judul')->update(['rumusan_awal' => "PERATURAN BUPATI HULU SUNGAI TENGAH NOMOR 9 TAHUN 2024\nTENTANG\nAIR BERSIH DESA"]);
+    $this->alur->ubahJudul($n, $this->pd, 'Air Bersih Desa');
+    expect($n->baris()->where('bagian', 'judul')->value('rumusan_awal'))->toBe("PERATURAN BUPATI HULU SUNGAI TENGAH\nNOMOR ... TAHUN ...\nTENTANG\nAIR BERSIH DESA");
+});
+
+it('bagian Memperhatikan yang sudah ditambahkan bisa dihapus lagi, oleh PD saat menyusun maupun Peneliti', function () {
+    $n = Naskah::create(['jenis' => 'Keputusan Bupati', 'tentang' => 'Tim', 'pemrakarsa_id' => $this->pd->id, 'nomor_nota' => 'ND-' . uniqid()]);
+    $this->alur->isiBaris($n, TemplateNaskah::kerangka('Keputusan Bupati', 'Tim'));
+    $n->baris()->where('bagian', 'menimbang')->update(['rumusan_awal' => 'bahwa perlu;']);
+    $n->baris()->where('bagian', 'mengingat')->update(['rumusan_awal' => 'Undang-Undang;']);
+    $n->baris()->where('bagian', 'diktum')->where(fn ($q) => $q->whereNull('rumusan_awal')->orWhere('rumusan_awal', ''))->update(['rumusan_awal' => 'Membentuk.']);
+    $n->berkas()->create(['jenis' => 'nota_dinas_pd', 'path' => 'x.pdf', 'nama_asli' => 'x.pdf', 'diunggah_oleh' => $this->pd->id]);
+    $jumlah = fn () => $n->baris()->where('bagian', 'memperhatikan')->count();
+
+    Livewire::actingAs($this->pd)->test(LayarKerja::class, ['naskah' => $n])
+        ->call('tambahMemperhatikan')->assertSet('blok', 'memperhatikan')->assertSee('Hapus Memperhatikan')
+        ->call('hapusMemperhatikan')->assertHasNoErrors()->assertSee('Tambah Memperhatikan');
+    expect($jumlah())->toBe(0);
+
+    $this->alur->jalankan($n, $this->pd, 'ajukan');
+    $this->alur->jalankan($n, $this->admin, 'setujui_berkas');
+    $n = $this->alur->jalankan($n, $this->verifikator, 'tugaskan_peneliti', null, $this->peneliti->id);
+
+    $layar = Livewire::actingAs($this->peneliti)->test(LayarKerja::class, ['naskah' => $n])->call('tambahMemperhatikan');
+    $sisipan = $n->baris()->where('bagian', 'memperhatikan')->first();
+    // Baris terakhirnya juga bisa dibuang lewat Hapus Baris.
+    Livewire::actingAs($this->peneliti)->test(BarisKerja::class, ['baris' => $sisipan, 'naskah' => $n])->call('buangSisipan')->assertHasNoErrors();
+    expect($jumlah())->toBe(0);
+
+    $layar->call('tambahMemperhatikan')->assertSee('Hapus Memperhatikan')->call('hapusMemperhatikan')->assertHasNoErrors();
+    expect($jumlah())->toBe(0);
+
+    // PD tidak bisa membuangnya di luar gilirannya.
+    $layar->call('tambahMemperhatikan');
+    Livewire::actingAs($this->pd)->test(LayarKerja::class, ['naskah' => $n])->assertDontSee('Hapus Memperhatikan')->call('hapusMemperhatikan')->assertForbidden();
+    expect($jumlah())->toBe(1);
+});

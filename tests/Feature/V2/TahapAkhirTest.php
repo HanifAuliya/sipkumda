@@ -528,7 +528,9 @@ describe('arsip ke JDIH', function () {
         expect($this->n->tautanUntuk($this->admin))->toBe($halaman)
             ->and(T::Arsip->labelKerjakan())->toBe('Arsipkan')
             ->and(T::Final->labelKerjakan())->toBe('Terbitkan Nota Dinas')
-            ->and(T::Penelitian->labelKerjakan())->toBe('Kerjakan');
+            ->and(T::Penelitian->labelKerjakan())->toBe('Teliti Rancangan')
+            ->and(T::PerbaikanPd->labelKerjakan())->toBe('Perbaiki Rumusan')
+            ->and(collect(T::cases())->map->labelKerjakan()->contains('Kerjakan'))->toBeFalse();
 
         Livewire::test(LayarKerja::class, ['naskah' => $this->n])->call('pilihAksi', 'arsipkan')->assertRedirect($halaman);
 

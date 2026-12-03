@@ -109,14 +109,15 @@ it('tombol Kerjakan hanya tampil pada naskah yang menjadi giliran pengguna', fun
         ->assertDontSee($lembarKerja, false);
 });
 
-it('kartu naskah menonjolkan tombol Kerjakan dan petunjuknya tidak bisa ditutup', function () {
+it('kartu naskah menonjolkan tombol kerja sesuai tahap dan petunjuknya tidak bisa ditutup', function () {
     $pd = tap(User::factory()->create())->assignRole('Perangkat Daerah');
     Naskah::create(['jenis' => 'Peraturan Bupati', 'tentang' => 'Uji', 'pemrakarsa_id' => $pd->id]);
 
     $this->actingAs($pd);
     $kartu = Blade::render('<x-naskah.item :naskah="$naskah" />', ['naskah' => Naskah::first()]);
 
-    expect($kartu)->toContain('Kerjakan')
+    // Draf: tombolnya menyebut pekerjaan pada tahap itu.
+    expect($kartu)->toContain('Lanjutkan Menyusun')
         ->toContain('border-l-primary-500')
         ->not->toContain('Dibuat tahun')
         ->not->toContain('aria-label="Tutup"');
@@ -124,7 +125,7 @@ it('kartu naskah menonjolkan tombol Kerjakan dan petunjuknya tidak bisa ditutup'
     $this->actingAs($this->admin);
     $kartu = Blade::render('<x-naskah.item :naskah="$naskah" />', ['naskah' => Naskah::first()]);
 
-    expect($kartu)->not->toContain('Kerjakan')->not->toContain('border-l-primary-500');
+    expect($kartu)->not->toContain('Lanjutkan Menyusun')->not->toContain('border-l-primary-500');
 });
 
 it('naskah yang sudah dibuang mengarah ke Dashboard dengan pesan, bukan halaman 404', function () {

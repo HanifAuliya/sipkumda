@@ -161,6 +161,36 @@ class LayarKerja extends Component
         $this->pilihBlok('memperhatikan');
     }
 
+    /**
+     * Membuang seluruh bagian Memperhatikan yang tadi ditambahkan: saat menyusun, atau bila semua barisnya sisipan
+     * yang boleh dibuang pengguna ini. Baris dari usulan PD dihapus per baris lewat Hapus Rumusan.
+     */
+    public function hapusMemperhatikan(AlurNaskah $alur): void
+    {
+        Gate::authorize('view', $this->naskah);
+        $baris = $this->naskah->baris()->where('bagian', 'memperhatikan')->get();
+        abort_unless($this->bolehHapusMemperhatikan($alur, $baris), 403);
+
+        $susun = $alur->modeBaris($this->naskah, auth()->user()) === AlurNaskah::MODE_SUSUN;
+        DB::transaction(fn () => $baris->each(fn (B $b) => $susun ? $alur->buangSaatMenyusun($b, auth()->user()) : $alur->buangSisipan($b, auth()->user())));
+
+        $this->strukturBerubah();
+        $this->pilihBlok('');
+        $this->dispatch('struktur-berubah');
+    }
+
+    private function bolehHapusMemperhatikan(AlurNaskah $alur, Collection $baris): bool
+    {
+        $user = auth()->user();
+
+        return $baris->isNotEmpty() && match ($alur->modeBaris($this->naskah, $user)) {
+            AlurNaskah::MODE_SUSUN => true,
+            AlurNaskah::MODE_TELITI => $baris->every(fn (B $b) => $b->sisipan()),
+            AlurNaskah::MODE_SESUAIKAN => $baris->every(fn (B $b) => $b->sisipan() && $alur->sisipanPdTerbuka($b, $user)),
+            default => false,
+        };
+    }
+
     public function pilihBlok(string $kunci): void
     {
         $this->blok = $kunci;
@@ -559,6 +589,8 @@ class LayarKerja extends Component
             'jumlahPerubahan' => $idBerubah->count(),
             'posisiPerubahan' => $posisiPerubahan === false ? null : $posisiPerubahan + 1,
             'penanda' => TemplateNaskah::penanda($this->naskah, $semuaBaris),
+            'bisaHapusMemperhatikan' => ($blokAktif['bagian'] ?? null) === 'memperhatikan' && $this->tab === 'kerja'
+                && $this->bolehHapusMemperhatikan($alur, $this->naskah->baris()->where('bagian', 'memperhatikan')->get()),
             'bisaTambahLampiran' => in_array($mode, [AlurNaskah::MODE_SUSUN, AlurNaskah::MODE_TELITI, AlurNaskah::MODE_SESUAIKAN], true),
             'hitung' => $hitung,
             'total' => $total,

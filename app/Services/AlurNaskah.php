@@ -910,7 +910,8 @@ class AlurNaskah
             };
 
             if ($judul = $naskah->baris()->where('bagian', 'judul')->first()) {
-                $tulis($judul, TemplateNaskah::judulDenganTentang((string) $judul->teksAkhir(), $tentang));
+                // Sekaligus merapikan nomor judul yang terbawa dari file Word.
+                $tulis($judul, TemplateNaskah::judulBaku($naskah->jenis, $tentang));
             }
             if ($naskah->jenis === 'Peraturan Bupati' && $diktum = $naskah->baris()->where('bagian', 'diktum')->whereNotIn('status', B::TERHAPUS)->first()) {
                 $tulis($diktum, TemplateNaskah::diktumDenganTentang((string) $diktum->teksAkhir(), $tentang));
@@ -1125,7 +1126,8 @@ class AlurNaskah
                 abort(403, 'Baris usulan Perangkat Daerah tidak bisa dibuang.');
             }
 
-            if (B::where('naskah_id', $naskah->id)->where('bagian', $baris->bagian)->count() <= 1) {
+            // Memperhatikan bersifat opsional, jadi baris terakhirnya pun boleh dibuang.
+            if ($baris->bagian !== 'memperhatikan' && B::where('naskah_id', $naskah->id)->where('bagian', $baris->bagian)->count() <= 1) {
                 $this->gagal('rumusan', 'Ini baris terakhir pada bagian ini, jadi tidak bisa dihapus.');
             }
 

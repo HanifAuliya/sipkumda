@@ -165,7 +165,7 @@ describe('detail naskah', function () {
             ->call('buka', $this->naskah->slug)
             ->assertDispatched('openModal', 'modalDetailNaskah')
             ->assertSee('Tentang Uji')->assertSee('NOTA-UJI')
-            ->assertSee('Kerjakan Naskah')->assertDontSee('Lihat Matriks')
+            ->assertSee($this->naskah->tahap->labelKerjakan())->assertDontSee('Lihat Matriks')
             ->assertSee(route('naskah.kerja', $this->naskah));
     });
 
@@ -173,7 +173,7 @@ describe('detail naskah', function () {
         $this->actingAs(($this->peran)('Admin'));
 
         Livewire::test(DetailNaskah::class)->call('buka', $this->naskah->slug)
-            ->assertSee('Lihat Matriks')->assertDontSee('Kerjakan Naskah');
+            ->assertSee('Lihat Matriks')->assertDontSee($this->naskah->tahap->labelKerjakan());
     });
 
     it('menolak pengguna yang tidak berhak melihat naskah itu', function () {

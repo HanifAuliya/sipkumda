@@ -509,10 +509,17 @@
                         $mode === A::MODE_TELITI => 'Tetap bila rumusan sudah benar. Ubah bila Anda bisa memperbaikinya sendiri. Minta PD Perbaiki bila hanya PD yang tahu isinya, misalnya data atau besaran.',
                         default => null,
                     }">
-                    @if ($tahap !== TahapNaskah::Draf && $mode !== A::MODE_SESUAIKAN)
+                    @if (($tahap !== TahapNaskah::Draf && $mode !== A::MODE_SESUAIKAN) || $bisaHapusMemperhatikan)
                         <x-slot:actions>
+                            @if ($bisaHapusMemperhatikan)
+                                {{-- Memperhatikan opsional: bila tidak jadi dipakai, seluruh bagiannya dibuang. --}}
+                                <x-ui.button size="rapat" variant="soft-danger" icon="trash" wire:click="hapusMemperhatikan" loading="hapusMemperhatikan"
+                                    wire:confirm="Hapus bagian Memperhatikan beserta isinya?">Hapus Memperhatikan</x-ui.button>
+                            @endif
                             @php $blokSelesai = $selesaiBlok === count($blokAktif['ids']); @endphp
+                            @if ($tahap !== TahapNaskah::Draf && $mode !== A::MODE_SESUAIKAN)
                             <x-ui.badge :color="$blokSelesai ? 'success' : 'danger'" :icon="$blokSelesai ? 'check2-circle' : 'exclamation-circle'" size="lg">{{ $selesaiBlok }} dari {{ count($blokAktif['ids']) }} {{ $blokAktif['bagian'] === 'lampiran' ? 'lampiran' : 'baris' }} diperiksa</x-ui.badge>
+                            @endif
                         </x-slot:actions>
                     @endif
 

@@ -149,14 +149,24 @@ enum TahapNaskah: string
         return in_array($this, [self::Final, self::Penandatanganan, self::Arsip], true);
     }
 
-    /** Nama tombol pembuka naskah bagi yang sedang mendapat giliran. */
+    /** Nama tombol pembuka naskah bagi yang sedang mendapat giliran: pekerjaan pada tahap itu. */
     public function labelKerjakan(): string
     {
         return match ($this) {
+            self::Draf => 'Lanjutkan Menyusun',
+            self::PersetujuanBerkas => 'Periksa Berkas',
+            self::PilihPeneliti => 'Pilih Peneliti',
+            self::Penelitian => 'Teliti Rancangan',
+            self::PerbaikanPd, self::PerbaikanFasilitasi => 'Perbaiki Rumusan',
+            self::ValidasiRancangan => 'Validasi Rancangan',
+            self::Disetujui => 'Ajukan Fasilitasi',
+            self::PersetujuanFasilitasi => 'Periksa Fasilitasi',
+            self::ValidasiFasilitasi => 'Validasi Fasilitasi',
+            self::CekPeneliti => 'Cek Perbaikan',
             self::Final => 'Terbitkan Nota Dinas',
             self::Penandatanganan => 'Catat Tanda Tangan',
             self::Arsip => 'Arsipkan',
-            default => 'Kerjakan',
+            self::Selesai => 'Buka Naskah',
         };
     }
 
@@ -164,6 +174,13 @@ enum TahapNaskah: string
     public function ikonKerjakan(): string
     {
         return match ($this) {
+            self::PersetujuanBerkas => 'list-check',
+            self::PilihPeneliti => 'person-plus',
+            self::Penelitian, self::CekPeneliti => 'search',
+            self::PerbaikanPd, self::PerbaikanFasilitasi => 'pencil',
+            self::ValidasiRancangan, self::ValidasiFasilitasi => 'shield-check',
+            self::Disetujui => 'send',
+            self::PersetujuanFasilitasi => 'check2-square',
             self::Final => 'file-earmark-text',
             self::Penandatanganan => 'vector-pen',
             self::Arsip => 'archive',

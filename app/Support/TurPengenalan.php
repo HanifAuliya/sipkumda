@@ -38,7 +38,7 @@ class TurPengenalan
             [null, 'Selamat datang di SIFKUMDA', "Tur singkat ini mengenalkan menu yang Anda pakai sebagai {$peran}. Tekan Selanjutnya, atau Lewati bila sudah paham."],
             ['statistik', 'Ringkasan naskah', 'Jumlah naskah di tiap tahap. Kartu yang bisa ditekan membuka daftarnya.',
                 'Jumlah naskah di tiap tahap. Angkanya bertambah setelah naskah pertama diajukan.'],
-            ['giliran', 'Giliran Anda', 'Naskah yang sedang menunggu tindakan Anda ada di sini. Tekan Kerjakan untuk membukanya.',
+            ['giliran', 'Giliran Anda', 'Naskah yang sedang menunggu tindakan Anda ada di sini. Tombol di kartunya menyebut pekerjaan pada tahap itu, misalnya Teliti Rancangan atau Perbaiki Rumusan.',
                 $pd
                     ? 'Belum ada naskah. Mulailah dari menu Rancanganku › Ajukan Rancangan Baru; naskah yang perlu Anda tindak lanjuti nanti muncul di sini.'
                     : 'Belum ada naskah yang menunggu Anda. Saat ada tugas baru, naskahnya muncul di sini dan Anda mendapat notifikasi.'],

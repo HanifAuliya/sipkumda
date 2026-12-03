@@ -3,7 +3,7 @@
     <x-naskah.item :naskah="$naskah" />
     - menunggu : hari di tahap sekarang (Giliran Anda); null = tidak ditampilkan
     - batas    : mulai hari ke berapa lamanya ditandai oranye (LaporanNaskah::batasTertahan)
-    - kerja    : tampilkan tombol kerja (Kerjakan, Terbitkan Nota Dinas, Arsipkan). false di tab riwayat:
+    - kerja    : tampilkan tombol kerja sesuai tahap (Teliti Rancangan, Terbitkan Nota Dinas, Arsipkan, dst.). false di tab riwayat:
                  tahap itu milik menu lain, jadi yang tampil tautan ke menu tersebut.
 --}}
 @props(['naskah', 'menunggu' => null, 'batas' => 7, 'kerja' => true])

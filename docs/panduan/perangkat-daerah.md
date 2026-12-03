@@ -30,7 +30,7 @@ per satu. Tekan **Selanjutnya** untuk lanjut atau **Lewati tur**. Tur bisa diula
 | Daftar Nota Dinas | Nota dinas dari Bagian Hukum |
 | Dokumentasi | Produk hukum yang sudah ditetapkan |
 
-Naskah yang sedang **giliran Anda** ditandai garis biru di kiri kartunya dan memiliki tombol **Kerjakan**.
+Naskah yang sedang **giliran Anda** ditandai garis biru di kiri kartunya dan memiliki tombol sesuai tahapnya, misalnya **Lanjutkan Menyusun**, **Perbaiki Rumusan**, atau **Ajukan Fasilitasi**.
 Di Dashboard, Giliran Anda diurutkan dari yang paling lama menunggu, dengan keterangan "Menunggu … hari"
 (oranye bila sudah lebih dari 7 hari).
 
@@ -93,7 +93,7 @@ Sesudah diajukan, rumusan awal tidak bisa diubah lagi; perubahan berikutnya lewa
 
 Bila Peneliti meminta perbaikan, naskah kembali menjadi giliran Anda dengan tahap **Perbaikan PD**.
 
-1. Buka naskah (**Kerjakan**). Baris yang perlu diperbaiki ditandai dan disertai keterangan Peneliti.
+1. Buka naskah (**Perbaiki Rumusan**). Baris yang perlu diperbaiki ditandai dan disertai keterangan Peneliti.
 2. Tekan **Perbaiki Rumusan**, ubah isinya, lalu simpan; atau **Sudah Disesuaikan** bila rumusannya sudah benar.
    Anda juga bisa **Sisipkan Baris** (misalnya pasal baru) atau **Hapus Rumusan** untuk mengusulkan baris
    dihapus. Semua perubahan Anda diperiksa Peneliti; sisipan yang belum diperiksa masih bisa dibuang dengan

@@ -25,7 +25,7 @@ per satu. Tekan **Selanjutnya** untuk lanjut atau **Lewati tur**. Tur bisa diula
 
 ## 1. Meneliti rancangan
 
-1. Buka naskah dari **Penelitian Rancangan** (tombol **Kerjakan**).
+1. Buka naskah dari **Penelitian Rancangan** (tombol **Teliti Rancangan**).
 2. Panel kiri berisi bagian naskah. Untuk setiap baris pilih salah satu:
    - **Tetap**: rumusan sudah benar.
    - **Ubah**: Anda memperbaiki sendiri. Tulis rumusan penyempurnaan dan keterangannya.

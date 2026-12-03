@@ -85,6 +85,15 @@ class TemplateNaskah
         ];
     }
 
+    /**
+     * Judul baku rancangan: jenis dan nomor kosong dari template, lalu judul pengajuan. Nomor diberikan saat penetapan,
+     * jadi nomor dari file Word (sering naskah lama, kadang rusak hasil konversi PDF) tidak dipakai.
+     */
+    public static function judulBaku(string $jenis, string $tentang): string
+    {
+        return self::judulDenganTentang(self::kerangka($jenis, $tentang)[0]['teks'], $tentang);
+    }
+
     /** Judul dengan bagian sesudah "TENTANG" diganti judul pengajuan (huruf kapital). */
     public static function judulDenganTentang(string $judul, string $tentang): string
     {
@@ -128,8 +137,8 @@ class TemplateNaskah
     }
 
     /**
-     * Baris hasil baca Word diselaraskan dengan judul pengajuan: judul dan "Menetapkan" Peraturan Bupati
-     * memakai Tentang dari formulir, supaya judul hanya diketik sekali.
+     * Baris hasil baca Word diselaraskan dengan judul pengajuan: judul (lihat judulBaku) dan "Menetapkan"
+     * Peraturan Bupati memakai Tentang dari formulir, supaya judul hanya diketik sekali.
      */
     public static function selaraskanJudul(array $baris, string $jenis, string $tentang): array
     {
@@ -137,7 +146,7 @@ class TemplateNaskah
 
         foreach ($baris as &$b) {
             if ($b['bagian'] === 'judul') {
-                $b['teks'] = self::judulDenganTentang((string) $b['teks'], $tentang);
+                $b['teks'] = self::judulBaku($jenis, $tentang);
             } elseif ($b['bagian'] === 'diktum' && $jenis === 'Peraturan Bupati' && $diktumPertama) {
                 $b['teks'] = self::diktumDenganTentang((string) $b['teks'], $tentang);
                 $diktumPertama = false;

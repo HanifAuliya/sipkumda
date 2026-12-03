@@ -142,7 +142,7 @@
                     <x-ui.button variant="outline" icon="table" :href="route('naskah.kerja', $naskah)">Lihat Matriks</x-ui.button>
                     <x-ui.button :variant="$giliranSaya ? 'primary' : 'outline-primary'" icon="vector-pen" :href="route('naskah.pantau', $naskah)">{{ $giliranSaya ? $naskah->tahap->labelKerjakan() : 'Nota Dinas & Tanda Tangan' }}</x-ui.button>
                 @elseif ($giliranSaya)
-                    <x-ui.button icon="pencil-square" :href="route('naskah.kerja', $naskah)">Kerjakan Naskah</x-ui.button>
+                    <x-ui.button :icon="$naskah->tahap->ikonKerjakan()" :href="route('naskah.kerja', $naskah)">{{ $naskah->tahap->labelKerjakan() }}</x-ui.button>
                 @else
                     <x-ui.button variant="outline-primary" icon="table" :href="route('naskah.kerja', $naskah)">Lihat Matriks</x-ui.button>
                 @endif
