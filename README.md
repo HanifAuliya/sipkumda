@@ -1,12 +1,68 @@
-# SIFKUMDA — Sistem Informasi Fasilitasi Produk Hukum Daerah
+<div align="center">
 
-Aplikasi web Bagian Hukum Sekretariat Daerah Kabupaten Hulu Sungai Tengah untuk menyusun, meneliti,
-memfasilitasi, dan mengarsipkan **Peraturan Bupati** dan **Keputusan Bupati**, ditambah halaman publik
-JDIH untuk mencari produk hukum yang sudah ditetapkan.
+<img src="public/assets/img/brand/loading_screen_terang.png" alt="Logo SIFKUMDA" width="96">
+
+# SIFKUMDA
+
+**Sistem Informasi Fasilitasi Produk Hukum Daerah**<br>
+Bagian Hukum Sekretariat Daerah Kabupaten Hulu Sungai Tengah
+
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
+![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Alpine.js](https://img.shields.io/badge/Alpine.js-8BC0D0?logo=alpinedotjs&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-Pest-F28D1A)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/beranda.jpg" alt="Halaman beranda SIFKUMDA" width="100%">
+</p>
+
+Aplikasi web untuk menyusun, meneliti, memfasilitasi, dan mengarsipkan **Peraturan Bupati** dan
+**Keputusan Bupati**, dari pengajuan Perangkat Daerah sampai terbit di halaman publik **JDIH**.
 
 Satu naskah dikerjakan bersama di satu **matriks** (rumusan awal di kiri, penyempurnaan di kanan) dari
 pengajuan sampai diarsipkan. Naskah Word/PDF, matriks PDF, dan nota dinas dicetak dari matriks itu,
 jadi tidak ada unggah ulang berkas di setiap tahap.
+
+## Sorotan
+
+- **Matriks sebagai sumber naskah.** Peneliti memeriksa per rumusan, Perangkat Daerah menyesuaikan, dan
+  pratinjau naskah di samping langsung mengikuti isi matriks, lengkap dengan pelacakan perubahan.
+- **Impor dari Word.** Naskah `.docx` dipecah otomatis menjadi judul, menimbang, mengingat,
+  memperhatikan, diktum/batang tubuh, penutup, dan lampiran.
+- **Cetak sesuai pedoman.** Word dan PDF dengan kertas F4, Bookman Old Style, kop, paraf hierarki, dan
+  penomoran yang bisa diatur dari layar Format Dokumen tanpa mengubah kode.
+- **Nota dinas dan tanda tangan.** Nota dinas berversi, tahapan paraf dan tanda tangan basah tercatat,
+  tanda tangan digital Kabag Hukum dan Peneliti, termasuk Plt/Plh.
+- **Laporan & pemantauan.** Rekap per bulan, per Perangkat Daerah, naskah yang tertahan, riwayat
+  aktivitas, serta ekspor Excel dan PDF.
+- **JDIH publik.** Produk hukum yang sudah ditetapkan bisa dicari dan diunduh siapa saja.
+- **Enam peran** dengan alur 15 tahap, notifikasi, tur pengenalan, panduan per peran, dan mode gelap.
+
+## Tampilan
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — ringkasan dan naskah yang menunggu giliran Anda</sub></td>
+    <td width="50%"><img src="docs/screenshots/matriks.png" alt="Layar kerja matriks"><br><sub><b>Layar kerja matriks</b> — rumusan awal, penyempurnaan, dan pratinjau naskah</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/nota-dinas-ttd.png" alt="Nota dinas dan tanda tangan"><br><sub><b>Nota Dinas & Tanda Tangan</b> — versi nota dinas dan tahapan paraf</sub></td>
+    <td><img src="docs/screenshots/laporan.png" alt="Laporan dan pemantauan"><br><sub><b>Laporan & Pemantauan</b> — rekap, grafik, dan ekspor</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/format-dokumen.png" alt="Format dokumen"><br><sub><b>Format Dokumen</b> — atur kertas, margin, huruf, kop dengan pratinjau PDF</sub></td>
+    <td><img src="docs/screenshots/jdih.png" alt="JDIH produk hukum"><br><sub><b>JDIH</b> — pencarian produk hukum untuk publik</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/matriks-gelap.png" alt="Mode gelap"><br><sub><b>Mode gelap</b></sub></td>
+  </tr>
+</table>
 
 **Dokumen lain**
 

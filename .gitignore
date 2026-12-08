@@ -26,3 +26,5 @@ yarn-error.log
 /resources/fonts/*.[tT][tT][fF]
 /storage/fonts/
 /dist
+
+.claude/
